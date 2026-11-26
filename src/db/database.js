@@ -43,6 +43,23 @@ export async function getDatabaseInfo() {
   return { name: DB_NAME, tables: tables.map((t) => t.name), ...counts };
 }
 
+/**
+ * Deletes everything and recreates the tables with the demo data.
+ * Used by the "Reset demo data" button on the Profile screen.
+ */
+export async function resetDemoData() {
+  const db = await getDb();
+  const objects = await db.getAllAsync(
+    "SELECT type, name FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%'"
+  );
+  await db.execAsync('PRAGMA foreign_keys = OFF;');
+  for (const o of objects.filter((x) => x.type === 'view')) await db.execAsync(`DROP VIEW IF EXISTS ${o.name};`);
+  for (const o of objects.filter((x) => x.type === 'table')) await db.execAsync(`DROP TABLE IF EXISTS ${o.name};`);
+  await db.execAsync('PRAGMA foreign_keys = ON;');
+  await db.execAsync(SCHEMA_SQL);
+  await seedDatabase(db);
+}
+
 /** Test helper: forget the open connection. */
 export function resetDbForTests() {
   dbPromise = null;

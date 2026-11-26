@@ -96,6 +96,8 @@ export async function seedDatabase(db) {
       byTitle['Jackson Avenue'], buyer, 'Is the garden shared with the neighbours?');
     await db.runAsync('INSERT INTO rental_applications (property_id, buyer_id, move_in_date, notes) VALUES (?, ?, ?, ?)',
       byTitle['Riverside Flat'], buyer, '2027-01-10', 'Working in Leeds city centre, no pets.');
+    await db.runAsync('INSERT INTO viewings (property_id, buyer_id, agent_id, scheduled_at) VALUES (?, ?, ?, ?)',
+      byTitle['Elm Road'], buyer, ids['agent@cityestate.com'], '2027-01-20 14:00');
   });
   return true;
 }

@@ -5,6 +5,8 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext';
 import AgentDashboardScreen from '../screens/AgentDashboardScreen';
+import AgentPropertiesScreen from '../screens/AgentPropertiesScreen';
+import BookViewingScreen from '../screens/BookViewingScreen';
 import EditListingScreen from '../screens/EditListingScreen';
 import EnquiriesScreen from '../screens/EnquiriesScreen';
 import HomeScreen from '../screens/HomeScreen';
@@ -30,12 +32,13 @@ const TABS_BY_ROLE = {
   ],
   seller: [
     { name: 'Listings', component: MyListingsScreen },
-    { name: 'Questions', component: EnquiriesScreen },
+    { name: 'Inbox', component: EnquiriesScreen },
   ],
   agent: [
     { name: 'Dashboard', component: AgentDashboardScreen },
+    { name: 'Properties', component: AgentPropertiesScreen },
     { name: 'Review', component: ReviewListingsScreen },
-    { name: 'Questions', component: EnquiriesScreen },
+    { name: 'Inbox', component: EnquiriesScreen },
   ],
 };
 
@@ -81,6 +84,7 @@ export default function RootNavigator() {
           <Stack.Screen name="EditListing" component={EditListingScreen} options={{ title: 'Listing' }} />
           <Stack.Screen name="ReviewOffers" component={ReviewOffersScreen} options={{ title: 'Offers' }} />
           <Stack.Screen name="MakeOffer" component={MakeOfferScreen} options={{ title: 'Make an offer' }} />
+          <Stack.Screen name="BookViewing" component={BookViewingScreen} options={{ title: 'Book a viewing' }} />
         </>
       ) : (
         <>

@@ -185,4 +185,68 @@ assert.equal((await Prop.getPropertyById(millId)).status, 'draft');
 await assert.rejects(Agent.agentChangeStatus(millId, agent, 'sold'), /Invalid status transition/);
 const oakId = oak.id; // not managed by the agent
 await assert.rejects(Agent.agentChangeStatus(oakId, agent, 'active'), /do not manage/); ok('Agent status change: managed properties only, lifecycle respected');
+
+// ---------------- Week 4: buyer sorting + viewings, agent across many properties, reset ----------------
+const View = await import(R + 'services/ViewingService.js');
+const { resetDemoData } = await import(R + 'db/database.js');
+
+const byPrice = await Prop.searchProperties({ listingType: 'rent', sort: 'price_asc' });
+assert.deepEqual(byPrice.map((p) => p.price), [...byPrice.map((p) => p.price)].sort((a, b) => a - b)); ok('Browse sort by price');
+
+// Viewings
+const NOW = new Date('2026-11-26T12:00:00');
+assert.throws(() => View.makeSlot('2026-11-01', '10:00', NOW), /future/);
+assert.throws(() => View.makeSlot('01/12/2026', '10:00', NOW), /YYYY-MM-DD/);
+assert.throws(() => View.makeSlot('2026-12-01', '09:30', NOW), /time/); ok('Viewing slot checks: format, allowed times, future only');
+const riv = (await Prop.searchProperties({ city: 'Leeds' })).find((p) => p.title === 'Riverside Flat');
+await assert.rejects(View.requestViewing(seller, riv.id, '2026-12-01', '10:00', NOW), /Only buyers/);
+const v1 = await View.requestViewing(buyer, riv.id, '2026-12-01', '10:00', NOW);
+await assert.rejects(View.requestViewing(nb, riv.id, '2026-12-01', '10:00', NOW), /already taken/); ok('Buyer books a viewing; same slot cannot be booked twice');
+await assert.rejects(View.requestViewing(buyer, millId, '2026-12-01', '12:00', NOW), /active/); ok('No viewings on drafts');
+assert.ok((await View.getViewingsForStaff(agent)).some((v) => v.id === v1));
+assert.ok((await View.getViewingsForStaff(lena)).some((v) => v.id === v1));
+assert.ok(!(await View.getViewingsForStaff(seller)).some((v) => v.id === v1)); ok('Viewing request reaches owner and agent only');
+await assert.rejects(View.updateViewing(v1, seller, 'confirm'), /cannot change/);
+await assert.rejects(View.updateViewing(v1, agent, 'complete'), /already requested/);
+await View.updateViewing(v1, agent, 'confirm');
+await View.updateViewing(v1, agent, 'complete');
+assert.equal((await View.getViewingsForBuyer(buyer.id)).find((v) => v.id === v1).status, 'completed'); ok('Agent confirms then marks the viewing done; buyer sees it');
+const v2 = await View.requestViewing(buyer, riv.id, '2026-12-02', '16:00', NOW);
+await assert.rejects(View.updateViewing(v2, nb, 'cancel'), /cannot change/);
+await View.updateViewing(v2, buyer, 'cancel');
+assert.equal((await View.getViewingsForBuyer(buyer.id)).find((v) => v.id === v2).status, 'cancelled'); ok('Buyer cancels own viewing only');
+
+// Agent: many properties
+const everything = await Agent.getAllPropertiesForAgent(agent);
+const totalProps = (await db.getFirstAsync('SELECT COUNT(*) AS n FROM properties')).n;
+assert.equal(everything.length, totalProps); ok(`Agent sees all ${totalProps} properties, any status`);
+const mineNow = await Agent.getAllPropertiesForAgent(agent, { scope: 'mine' });
+assert.ok(mineNow.length >= 2 && mineNow.every((p) => p.agent_id === agent.id));
+const free = await Agent.getAllPropertiesForAgent(agent, { scope: 'unassigned' });
+assert.ok(free.length >= 1 && free.every((p) => p.agent_id === null));
+assert.ok((await Agent.getAllPropertiesForAgent(agent, { status: 'sold' })).every((p) => p.status === 'sold'));
+assert.ok((await Agent.getAllPropertiesForAgent(agent, { search: 'Leeds' })).every((p) => p.city === 'Leeds')); ok('Agent filters: mine / unassigned / status / search');
+await assert.rejects(Agent.getAllPropertiesForAgent(buyer), /Only agents/);
+const freeId = free.find((p) => p.status !== 'under_offer').id;
+const agent2 = await Auth.register({ fullName: 'Tom Reed', email: 'tom@cityestate.com', password: 'secret1', role: 'agent' });
+await Agent.takeOnProperty(freeId, agent);
+assert.equal((await Prop.getPropertyById(freeId)).agent_name, 'Jaya Patel');
+await assert.rejects(Agent.takeOnProperty(freeId, agent2), /Another agent/); ok('Agent takes on an unassigned property; a second agent cannot');
+assert.equal(await Prop.updateListing(agent, freeId, { description: 'Edited by the agent' }), true); ok('Agent edits a property they manage');
+await Agent.releaseProperty(freeId, agent);
+assert.equal((await Prop.getPropertyById(freeId)).agent_id, null); ok('Agent hands a property back');
+await assert.rejects(Prop.updateListing(agent2, elm.id, { description: 'x y z' }), /your own/); ok('Agent cannot edit a property they do not manage');
+const uoId = free.find((p) => p.status === 'under_offer').id;
+await Agent.takeOnProperty(uoId, agent);
+await assert.rejects(Agent.releaseProperty(uoId, agent), /Finish or cancel/); ok('Cannot hand back a property while under offer');
+
+// Reset demo data
+await resetDemoData();
+const fresh = await getDatabaseInfo();
+assert.equal(fresh.properties, 6); assert.equal(fresh.users, 4); assert.equal(fresh.tables.length, 9);
+assert.equal((await View.getViewingsForBuyer((await Auth.login('buyer@cityestate.com', 'password123')).id)).length, 1); ok('Reset demo data: back to the 6 demo properties, seed viewing present');
+await assert.rejects(db.runAsync("UPDATE properties SET status='active' WHERE status='sold'").then(async () => {
+  await db.runAsync("UPDATE properties SET status='sold' WHERE title='Oak Lane Studio'");
+  await db.runAsync("UPDATE properties SET status='active' WHERE title='Oak Lane Studio'");
+}), /Invalid status transition/); ok('Triggers still active after reset');
 console.log(`\nAll ${n} checks passed.`);

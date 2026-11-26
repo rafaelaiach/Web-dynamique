@@ -1,5 +1,5 @@
 // Buyer home: browse Active / Under Offer properties from the database,
-// filtered by sale vs rent, location, property type and price range.
+// filtered by sale vs rent, location, property type and price range, and sorted.
 
 import { useCallback, useState } from 'react';
 import { Pressable } from 'react-native';
@@ -9,7 +9,7 @@ import EmptyState from '../components/EmptyState';
 import PropertyCard from '../components/PropertyCard';
 import TextField from '../components/TextField';
 import { ErrorText, Muted, P, Row, Screen } from '../components/ui';
-import { searchProperties } from '../services/PropertyService';
+import { searchProperties, SORT_OPTIONS } from '../services/PropertyService';
 import { capitalise, PROPERTY_TYPES } from '../theme';
 
 const LISTING_TYPES = [
@@ -24,6 +24,7 @@ export default function HomeScreen({ navigation }) {
   const [city, setCity] = useState('');
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
+  const [sort, setSort] = useState('newest');
   const [showMore, setShowMore] = useState(false);
   const [properties, setProperties] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -33,13 +34,13 @@ export default function HomeScreen({ navigation }) {
     setLoading(true);
     setError('');
     try {
-      setProperties(await searchProperties({ listingType, propertyType, city, minPrice, maxPrice }));
+      setProperties(await searchProperties({ listingType, propertyType, city, minPrice, maxPrice, sort }));
     } catch (e) {
       setError(e.message);
     } finally {
       setLoading(false);
     }
-  }, [listingType, propertyType, city, minPrice, maxPrice]);
+  }, [listingType, propertyType, city, minPrice, maxPrice, sort]);
 
   // Reload whenever a filter changes or the screen comes back into view.
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -64,6 +65,9 @@ export default function HomeScreen({ navigation }) {
             {PROPERTY_TYPES.map((t) => (
               <Chip key={t} label={capitalise(t)} selected={propertyType === t} onPress={() => setPropertyType(t)} />
             ))}
+          </Row>
+          <Row>
+            {SORT_OPTIONS.map((o) => <Chip key={o.value} label={o.label} selected={sort === o.value} onPress={() => setSort(o.value)} />)}
           </Row>
           <Row style={{ flexWrap: 'nowrap' }}>
             <TextField style={{ flex: 1 }} label="Min price (£)" value={minPrice} onChangeText={onlyDigits(setMinPrice)} keyboardType="number-pad" />

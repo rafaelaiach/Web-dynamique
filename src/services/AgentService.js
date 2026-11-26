@@ -63,3 +63,62 @@ export async function agentChangeStatus(propertyId, agent, toStatus) {
     await applyStatusChange(db, propertyId, toStatus, agent.id, 'Changed by agent');
   });
 }
+
+// ---------------------------------------------------------------
+// Week 4: the agent works across many properties
+// ---------------------------------------------------------------
+
+const AGENT_SELECT = `
+  SELECT p.*, s.full_name AS seller_name, a.full_name AS agent_name,
+         (SELECT uri FROM property_images i WHERE i.property_id = p.id ORDER BY sort_order LIMIT 1) AS image,
+         CASE WHEN p.listing_type = 'sale'
+              THEN (SELECT COUNT(*) FROM offers o WHERE o.property_id = p.id AND o.status = 'pending')
+              ELSE (SELECT COUNT(*) FROM rental_applications r WHERE r.property_id = p.id AND r.status = 'pending')
+         END AS pending_offers
+  FROM properties p
+  JOIN users s ON s.id = p.seller_id
+  LEFT JOIN users a ON a.id = p.agent_id`;
+
+/**
+ * Every property in the app, for the agent's Properties tab.
+ * scope: 'mine' (managed by this agent), 'unassigned' (no agent), 'all'. status: optional filter.
+ */
+export async function getAllPropertiesForAgent(agent, { scope = 'all', status = null, search = '' } = {}) {
+  assertAgent(agent);
+  const where = ['1 = 1'];
+  const params = [];
+  if (scope === 'mine') { where.push('p.agent_id = ?'); params.push(agent.id); }
+  if (scope === 'unassigned') where.push('p.agent_id IS NULL');
+  if (status) { where.push('p.status = ?'); params.push(status); }
+  if (search.trim()) {
+    where.push('(p.title LIKE ? OR p.city LIKE ? OR p.postcode LIKE ? OR s.full_name LIKE ?)');
+    const q = `%${search.trim()}%`;
+    params.push(q, q, q, q);
+  }
+  const db = await getDb();
+  return db.getAllAsync(
+    `${AGENT_SELECT} WHERE ${where.join(' AND ')}
+     ORDER BY (p.agent_id = ?) DESC, p.agent_id IS NULL DESC, p.updated_at DESC`, ...params, agent.id);
+}
+
+/** The agent starts managing a property that has no agent. */
+export async function takeOnProperty(propertyId, agent) {
+  assertAgent(agent);
+  const db = await getDb();
+  const p = await db.getFirstAsync('SELECT agent_id FROM properties WHERE id = ?', propertyId);
+  if (!p) throw new Error('Property not found');
+  if (p.agent_id === agent.id) return;
+  if (p.agent_id) throw new Error('Another agent already manages this property');
+  await db.runAsync("UPDATE properties SET agent_id = ?, updated_at = datetime('now') WHERE id = ?", agent.id, propertyId);
+}
+
+/** The agent stops managing a property (not while a deal is in progress). */
+export async function releaseProperty(propertyId, agent) {
+  assertAgent(agent);
+  const db = await getDb();
+  const p = await db.getFirstAsync('SELECT agent_id, status FROM properties WHERE id = ?', propertyId);
+  if (!p) throw new Error('Property not found');
+  if (p.agent_id !== agent.id) throw new Error('You do not manage this property');
+  if (p.status === 'under_offer') throw new Error('Finish or cancel the deal before handing the property back');
+  await db.runAsync("UPDATE properties SET agent_id = NULL, updated_at = datetime('now') WHERE id = ?", propertyId);
+}

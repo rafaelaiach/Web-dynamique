@@ -30,6 +30,26 @@ The login screen has buttons that fill these in.
 | Three GUI screens besides login | Buyer **Browse** (`HomeScreen.js`), Seller **My listings** (`MyListingsScreen.js`), Agent **Dashboard** (`AgentDashboardScreen.js`), plus Property detail and Profile |
 | Database connection | `src/db/database.js` (expo-sqlite). The login screen shows "Connected to cityestate.db · 9 tables" |
 
+## Week 4 checklist
+
+**All buyer functionalities** (log in as `buyer@cityestate.com`):
+
+- Browse with filters (price range, location, property type, sale / rent) and sort (newest, price ↑, price ↓)
+- Save favourites
+- Make enquiries (questions) and read the answers
+- Make offers on several properties / apply to rent (move-in date + notes), withdraw them
+- **Book a viewing** (advanced feature): pick a day and a time; the seller or agent confirms it
+- Track everything in **Activity**: offers, applications, viewings, questions, favourites
+
+**Agents access multiple properties** (log in as `agent@cityestate.com`):
+
+- **Properties** tab: every property in the app, any status, filtered by "Managed by me" / "No agent" / status, with search
+- Take on a property with no agent ("Manage this property"), or hand it back ("Stop managing", not while under offer)
+- Edit and change the status of every property they manage; review their offers; **Inbox** for viewings and questions
+
+**Database updates working**: every action writes to `cityestate.db` and stays after the app is closed.
+Profile → **Reset demo data** puts the database back to the demo data (useful before a demo).
+
 ## Week 3 checklist (at least 3 features per role)
 
 | Role | Features | Screens |
@@ -63,9 +83,9 @@ src/
   db/                  database.js, schema.js (tables, triggers, views), seed.js (demo data)
   navigation/          RootNavigator: login stack, then tabs for the user's role
   screens/             one file per screen
-  services/            Auth, Property, Stats, ListingLifecycle, Offer, Enquiry, Agent (all SQL lives here)
+  services/            Auth, Property, Stats, ListingLifecycle, Offer, Enquiry, Agent, Viewing (all SQL lives here)
   theme.js             black / white colours, spacing, font sizes, price formatting
-tests/                 npm test: 63 checks against a real SQLite database
+tests/                 npm test: 79 checks against a real SQLite database
 ```
 
 ## Database rules (enforced by SQLite itself)

@@ -1,22 +1,28 @@
-// Seller and agent: questions from buyers about their properties. Reply or close.
+// Seller and agent inbox: viewing requests (confirm, decline, mark done) and questions from buyers (reply, close).
 
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import EmptyState from '../components/EmptyState';
 import PrimaryButton from '../components/PrimaryButton';
 import TextField from '../components/TextField';
-import { ErrorText, Item, Muted, P, Row, Screen } from '../components/ui';
+import { ErrorText, Item, Muted, P, Row, Screen, Section } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { closeEnquiry, getEnquiriesForStaff, replyEnquiry } from '../services/EnquiryService';
+import { getViewingsForStaff, updateViewing } from '../services/ViewingService';
 import { capitalise } from '../theme';
 
 export default function EnquiriesScreen() {
   const { user } = useAuth();
   const [items, setItems] = useState(null);
+  const [viewings, setViewings] = useState([]);
   const [drafts, setDrafts] = useState({});
   const [error, setError] = useState('');
 
-  const load = useCallback(async () => setItems(await getEnquiriesForStaff(user)), [user]);
+  const load = useCallback(async () => {
+    const [q, v] = await Promise.all([getEnquiriesForStaff(user), getViewingsForStaff(user)]);
+    setItems(q);
+    setViewings(v);
+  }, [user]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   async function run(action) {
@@ -29,8 +35,30 @@ export default function EnquiriesScreen() {
 
   return (
     <Screen onRefresh={load}>
-      <Muted>{items.length} questions · {openCount} waiting for an answer</Muted>
       <ErrorText>{error}</ErrorText>
+      <Section title={`Viewings (${viewings.filter((v) => v.status === 'requested').length} to confirm)`}>
+        {viewings.map((v) => (
+          <Item key={v.id}>
+            <P>{v.property_title}: {v.scheduled_at}</P>
+            <Muted>{v.buyer_name} ({v.buyer_email}) · {capitalise(v.status)}</Muted>
+            {v.status === 'requested' ? (
+              <Row style={{ flexWrap: 'nowrap' }}>
+                <PrimaryButton title="Confirm" style={{ flex: 1 }} onPress={() => run(() => updateViewing(v.id, user, 'confirm'))} />
+                <PrimaryButton title="Decline" variant="outline" style={{ flex: 1 }} onPress={() => run(() => updateViewing(v.id, user, 'decline'))} />
+              </Row>
+            ) : null}
+            {v.status === 'confirmed' ? (
+              <Row style={{ flexWrap: 'nowrap' }}>
+                <PrimaryButton title="Mark as done" style={{ flex: 1 }} onPress={() => run(() => updateViewing(v.id, user, 'complete'))} />
+                <PrimaryButton title="Cancel" variant="outline" style={{ flex: 1 }} onPress={() => run(() => updateViewing(v.id, user, 'decline'))} />
+              </Row>
+            ) : null}
+          </Item>
+        ))}
+        {!viewings.length ? <EmptyState title="No viewing requests yet." /> : null}
+      </Section>
+
+      <Section title={`Questions (${openCount} waiting for an answer)`}>
       {items.map((e) => (
         <Item key={e.id}>
           <P>{e.property_title}</P>
@@ -51,6 +79,7 @@ export default function EnquiriesScreen() {
         </Item>
       ))}
       {!items.length ? <EmptyState title="No questions yet." message="Questions from buyers will appear here." /> : null}
+      </Section>
     </Screen>
   );
 }

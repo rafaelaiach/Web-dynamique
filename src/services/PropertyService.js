@@ -22,6 +22,13 @@ const BASE_SELECT = `
  * Buyer search. Only Active and Under Offer listings are visible.
  * filters: { listingType: 'sale'|'rent'|null, minPrice, maxPrice, city, propertyType }
  */
+export const SORT_OPTIONS = [
+  { value: 'newest', label: 'Newest' },
+  { value: 'price_asc', label: 'Price ↑' },
+  { value: 'price_desc', label: 'Price ↓' },
+];
+const SORTS = { newest: 'p.created_at DESC, p.id DESC', price_asc: 'p.price ASC', price_desc: 'p.price DESC' };
+
 export async function searchProperties(filters = {}) {
   const where = ["p.status IN ('active','under_offer')"];
   const params = [];
@@ -35,7 +42,9 @@ export async function searchProperties(filters = {}) {
   }
   if (filters.propertyType) { where.push('p.property_type = ?'); params.push(filters.propertyType); }
   const db = await getDb();
-  return db.getAllAsync(`${BASE_SELECT} WHERE ${where.join(' AND ')} ORDER BY p.status = 'under_offer', p.created_at DESC`, ...params);
+  // Under Offer always last; then the chosen order.
+  const order = SORTS[filters.sort] || SORTS.newest;
+  return db.getAllAsync(`${BASE_SELECT} WHERE ${where.join(' AND ')} ORDER BY p.status = 'under_offer', ${order}`, ...params);
 }
 
 export async function getPropertiesForSeller(sellerId) {

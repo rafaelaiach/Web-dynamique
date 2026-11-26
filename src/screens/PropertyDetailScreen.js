@@ -1,7 +1,7 @@
 // Full details of one property and its status history, with the actions of each role:
 // buyer: favourite, make an offer / apply to rent, ask a question
 // seller (owner): edit, publish / unpublish, review offers, delete
-// agent (managing): change status, review offers
+// agent: take on a property with no agent; if managing it: edit, change status, review offers, hand back
 
 import { useCallback, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
@@ -13,7 +13,7 @@ import PropertyPhoto from '../components/PropertyPhoto';
 import TextField from '../components/TextField';
 import { ErrorText, Item, KeyValue, Muted, P, Screen, Section, Title } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
-import { agentChangeStatus } from '../services/AgentService';
+import { agentChangeStatus, releaseProperty, takeOnProperty } from '../services/AgentService';
 import { sendEnquiry } from '../services/EnquiryService';
 import { canDelete, changeStatus } from '../services/ListingLifecycle';
 import { deleteListing, getPropertyById, isFavourite, toggleFavourite } from '../services/PropertyService';
@@ -71,7 +71,8 @@ export default function PropertyDetailScreen({ route, navigation }) {
   const isSale = p.listing_type === 'sale';
   const isBuyer = user.role === 'buyer';
   const isOwner = user.role === 'seller' && p.seller_id === user.id;
-  const isAgent = user.role === 'agent' && p.agent_id === user.id;
+  const isAgentUser = user.role === 'agent';
+  const isAgent = isAgentUser && p.agent_id === user.id;
   const done = p.status === 'sold' || p.status === 'rented';
   const noun = isSale ? 'offers' : 'applications';
   const photos = propertyPhotos(p.image);
@@ -109,6 +110,9 @@ export default function PropertyDetailScreen({ route, navigation }) {
               <PrimaryButton title={isSale ? 'Make an offer' : 'Apply to rent'}
                 onPress={() => navigation.navigate('MakeOffer', { id: p.id })} />
             ) : <Muted>This property is {statusLabel(p.status).toLowerCase()}, so new {noun} are closed.</Muted>}
+            {p.status === 'active' ? (
+              <PrimaryButton title="Book a viewing" variant="outline" onPress={() => navigation.navigate('BookViewing', { id: p.id })} />
+            ) : null}
             <PrimaryButton title={saved ? 'Saved (tap to remove)' : 'Save to favourites'} variant="outline"
               onPress={async () => setSaved(await toggleFavourite(user.id, p.id))} />
             <TextField label="Ask a question" value={question} onChangeText={(t) => { setQuestion(t); setQuestionSent(false); }}
@@ -137,8 +141,17 @@ export default function PropertyDetailScreen({ route, navigation }) {
           </Section>
         ) : null}
 
-        {isAgent ? (
+        {isAgentUser && !p.agent_id ? (
           <Section title="Agent">
+            <Muted>No agent manages this property yet.</Muted>
+            <PrimaryButton title="Manage this property" onPress={() => run(() => takeOnProperty(id, user))} />
+          </Section>
+        ) : null}
+        {isAgentUser && p.agent_id && !isAgent ? <Muted>Managed by another agent ({p.agent_name}).</Muted> : null}
+
+        {isAgent ? (
+          <Section title="Agent (you manage this property)">
+            {!done ? <PrimaryButton title="Edit listing" onPress={() => navigation.navigate('EditListing', { id: p.id })} /> : null}
             {p.status === 'draft' ? (
               <PrimaryButton title="Review this draft" onPress={() => navigation.navigate('Review')} />
             ) : null}
@@ -149,6 +162,9 @@ export default function PropertyDetailScreen({ route, navigation }) {
             {p.status !== 'draft' ? (
               <PrimaryButton title={`Review ${noun} (${p.pending_offers} pending)`} variant="outline"
                 onPress={() => navigation.navigate('ReviewOffers', { id: p.id })} />
+            ) : null}
+            {p.status !== 'under_offer' ? (
+              <PrimaryButton title="Stop managing" variant="outline" onPress={() => run(() => releaseProperty(id, user))} />
             ) : null}
           </Section>
         ) : null}

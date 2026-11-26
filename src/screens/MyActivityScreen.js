@@ -1,4 +1,4 @@
-// Buyer: everything they have sent (offers, applications, questions) and their favourites.
+// Buyer: everything they have sent (offers, applications, viewings, questions) and their favourites.
 
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { getEnquiriesForBuyer } from '../services/EnquiryService';
 import { getBuyerActivity, withdraw } from '../services/OfferService';
 import { getFavourites } from '../services/PropertyService';
+import { getViewingsForBuyer, updateViewing } from '../services/ViewingService';
 import { capitalise, formatPrice } from '../theme';
 
 export default function MyActivityScreen({ navigation }) {
@@ -18,18 +19,19 @@ export default function MyActivityScreen({ navigation }) {
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
-    const [activity, enquiries, favourites] = await Promise.all([
-      getBuyerActivity(user.id), getEnquiriesForBuyer(user.id), getFavourites(user.id),
+    const [activity, enquiries, favourites, viewings] = await Promise.all([
+      getBuyerActivity(user.id), getEnquiriesForBuyer(user.id), getFavourites(user.id), getViewingsForBuyer(user.id),
     ]);
-    setData({ ...activity, enquiries, favourites });
+    setData({ ...activity, enquiries, favourites, viewings });
   }, [user.id]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  async function doWithdraw(kind, id) {
+  async function run(action) {
     setError('');
-    try { await withdraw(kind, id, user); await load(); } catch (e) { setError(e.message); }
+    try { await action(); await load(); } catch (e) { setError(e.message); }
   }
+  const doWithdraw = (kind, id) => run(() => withdraw(kind, id, user));
 
   if (!data) return <Screen><Muted>Loading…</Muted></Screen>;
   const open = (pid) => navigation.navigate('PropertyDetail', { id: pid });
@@ -58,6 +60,19 @@ export default function MyActivityScreen({ navigation }) {
           </Item>
         ))}
         {!data.applications.length ? <EmptyState title="No applications yet." /> : null}
+      </Section>
+
+      <Section title={`My viewings (${data.viewings.length})`}>
+        {data.viewings.map((v) => (
+          <Item key={v.id}>
+            <P onPress={() => open(v.property_id)}>{v.property_title}: {v.scheduled_at}</P>
+            <Muted>{capitalise(v.status)}{v.agent_name ? ` · agent ${v.agent_name}` : ''}</Muted>
+            {v.status === 'requested' || v.status === 'confirmed' ? (
+              <PrimaryButton title="Cancel viewing" variant="outline" onPress={() => run(() => updateViewing(v.id, user, 'cancel'))} />
+            ) : null}
+          </Item>
+        ))}
+        {!data.viewings.length ? <EmptyState title="No viewings yet." message="Book one from a property page." /> : null}
       </Section>
 
       <Section title={`My questions (${data.enquiries.length})`}>
