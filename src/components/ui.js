@@ -1,7 +1,28 @@
 // Shared building blocks. Every screen is made from these, so the app looks the same everywhere.
 
-import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, font, spacing } from '../theme';
+
+/**
+ * "Are you sure?" box that works on the phone (Alert) and in a web browser (window.confirm,
+ * because Alert buttons do nothing on the web).
+ */
+export function confirmAction(title, message, confirmLabel, onConfirm) {
+  if (Platform.OS === 'web') {
+    if (window.confirm(`${title}\n\n${message}`)) onConfirm();
+    return;
+  }
+  Alert.alert(title, message, [
+    { text: 'Cancel', style: 'cancel' },
+    { text: confirmLabel, style: 'destructive', onPress: onConfirm },
+  ]);
+}
+
+/** Simple message box (phone and web). */
+export function notify(title, message) {
+  if (Platform.OS === 'web') window.alert(`${title}\n\n${message}`);
+  else Alert.alert(title, message);
+}
 
 /** Scrolling white page with the standard padding. */
 export function Screen({ children, onRefresh, style }) {

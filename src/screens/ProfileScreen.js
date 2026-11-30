@@ -2,10 +2,9 @@
 // and the "Reset demo data" button.
 
 import { useState } from 'react';
-import { Alert } from 'react-native';
 import PrimaryButton from '../components/PrimaryButton';
 import TextField from '../components/TextField';
-import { ErrorText, KeyValue, Muted, Screen, Section, Title } from '../components/ui';
+import { confirmAction, ErrorText, KeyValue, Muted, notify, Screen, Section, Title } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { getDatabaseInfo, resetDemoData } from '../db/database';
 import { changePassword, deleteAccount, updateProfile } from '../services/AuthService';
@@ -44,24 +43,19 @@ export default function ProfileScreen() {
 
   // Puts the database back to the demo data (every change is lost), then logs out.
   function confirmReset() {
-    Alert.alert('Reset demo data?', 'All listings, offers and messages go back to the demo data. You will be logged out.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Reset', style: 'destructive', onPress: async () => {
-          setBusy(true);
-          try {
-            await resetDemoData();
-            const info = await getDatabaseInfo();
-            Alert.alert('Done', `${info.properties} properties, ${info.users} users.`);
-            logout();
-          } catch (e) {
-            setError(e.message);
-          } finally {
-            setBusy(false);
-          }
-        },
-      },
-    ]);
+    confirmAction('Reset demo data?', 'All listings, offers and messages go back to the demo data. You will be logged out.', 'Reset', async () => {
+      setBusy(true);
+      try {
+        await resetDemoData();
+        const info = await getDatabaseInfo();
+        notify('Done', `${info.properties} properties, ${info.users} users.`);
+        logout();
+      } catch (e) {
+        setError(e.message);
+      } finally {
+        setBusy(false);
+      }
+    });
   }
 
   return (

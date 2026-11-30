@@ -6,7 +6,8 @@ import { useFocusEffect } from '@react-navigation/native';
 import EmptyState from '../components/EmptyState';
 import PrimaryButton from '../components/PrimaryButton';
 import PropertyCard from '../components/PropertyCard';
-import { ErrorText, Muted, Screen } from '../components/ui';
+import { ErrorText, KeyValue, Muted, Screen, Section } from '../components/ui';
+import { Pressable } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { getPropertiesForSeller } from '../services/PropertyService';
 
@@ -34,10 +35,22 @@ export default function MyListingsScreen({ navigation }) {
     ? `${p.pending_offers} pending ${p.listing_type === 'sale' ? 'offer' : 'application'}${p.pending_offers === 1 ? '' : 's'}`
     : null);
 
+  // Active listings with offers or applications to accept or reject.
+  const waiting = listings.filter((p) => p.status === 'active' && p.pending_offers > 0);
+
   return (
     <Screen onRefresh={load}>
       <PrimaryButton title="+ New listing" onPress={() => navigation.navigate('EditListing')} />
       <ErrorText>{error}</ErrorText>
+      {waiting.length ? (
+        <Section title="Waiting for you">
+          {waiting.map((p) => (
+            <Pressable key={p.id} onPress={() => navigation.navigate('ReviewOffers', { id: p.id })}>
+              <KeyValue label={`${p.title}: ${pendingText(p)} →`} value="Review" />
+            </Pressable>
+          ))}
+        </Section>
+      ) : null}
       <Muted>
         {listings.length} listings · {count('active')} active · {count('under_offer')} under offer · {count('draft')} draft
       </Muted>

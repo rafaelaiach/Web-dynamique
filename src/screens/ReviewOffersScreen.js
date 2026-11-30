@@ -3,11 +3,10 @@
 // Once Under Offer: mark as Sold / Rented, or cancel the deal (back to Active).
 
 import { useCallback, useState } from 'react';
-import { Alert } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import EmptyState from '../components/EmptyState';
 import PrimaryButton from '../components/PrimaryButton';
-import { ErrorText, Item, Muted, P, Row, Screen, Section, Title } from '../components/ui';
+import { confirmAction, ErrorText, Item, Muted, P, Row, Screen, Section, Title } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import {
   acceptApplication, acceptOffer, cancelDeal, completeDeal, getDecisionsForProperty, rejectApplication, rejectOffer,
@@ -49,10 +48,8 @@ export default function ReviewOffersScreen({ route }) {
 
   function confirmAccept(item) {
     const what = isOffer ? `the offer of ${formatPrice(item.amount, 'sale')}` : 'this application';
-    Alert.alert(`Accept ${what}?`, `All other pending ${noun}s will be rejected and the property will go Under Offer.`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Accept', onPress: () => run(() => (isOffer ? acceptOffer : acceptApplication)(item.id, user)) },
-    ]);
+    confirmAction(`Accept ${what}?`, `All other pending ${noun}s will be rejected and the property will go Under Offer.`, 'Accept',
+      () => run(() => (isOffer ? acceptOffer : acceptApplication)(item.id, user)));
   }
 
   if (missing) return <Screen><EmptyState title="Property not found." message="It may have been deleted." /></Screen>;
@@ -63,7 +60,7 @@ export default function ReviewOffersScreen({ route }) {
     <Screen onRefresh={load}>
       <Title>{property.title}</Title>
       <Muted>
-        {formatPrice(property.price, property.listing_type)} · {statusLabel(property.status)} · {data.items.length} {noun}s, {pending} pending
+        {formatPrice(property.price, property.listing_type)} · {statusLabel(property.status)} · {data.items.length} {noun}{data.items.length === 1 ? '' : 's'}, {pending} pending
       </Muted>
       {property.status === 'under_offer' ? (
         <Section title="Deal in progress">

@@ -4,14 +4,14 @@
 // agent: take on a property with no agent; if managing it: edit, change status, review offers, hand back
 
 import { useCallback, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { propertyPhotos } from '../assets/photos';
 import EmptyState from '../components/EmptyState';
 import PrimaryButton from '../components/PrimaryButton';
 import PropertyPhoto from '../components/PropertyPhoto';
 import TextField from '../components/TextField';
-import { ErrorText, Item, KeyValue, Muted, P, Screen, Section, Title } from '../components/ui';
+import { confirmAction, ErrorText, Item, KeyValue, Muted, P, Screen, Section, Title } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { agentChangeStatus, releaseProperty, takeOnProperty } from '../services/AgentService';
 import { sendEnquiry } from '../services/EnquiryService';
@@ -59,14 +59,9 @@ export default function PropertyDetailScreen({ route, navigation }) {
   }
 
   function confirmDelete() {
-    Alert.alert('Delete this listing?', 'This cannot be undone.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete', style: 'destructive', onPress: async () => {
-          try { await deleteListing(user, id); navigation.goBack(); } catch (e) { setError(e.message); }
-        },
-      },
-    ]);
+    confirmAction('Delete this listing?', 'This cannot be undone.', 'Delete', async () => {
+      try { await deleteListing(user, id); navigation.goBack(); } catch (e) { setError(e.message); }
+    });
   }
 
   if (loading) return <Screen><Muted>Loading…</Muted></Screen>;
