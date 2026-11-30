@@ -16,7 +16,13 @@ export default function ReviewListingsScreen({ navigation }) {
   const [reasons, setReasons] = useState({});
   const [error, setError] = useState('');
 
-  const load = useCallback(async () => setDrafts(await getDraftsForReview(user)), [user]);
+  const load = useCallback(async () => {
+    try {
+      setDrafts(await getDraftsForReview(user));
+    } catch (e) {
+      setError(e.message);
+    }
+  }, [user]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   async function run(action) {
@@ -24,7 +30,7 @@ export default function ReviewListingsScreen({ navigation }) {
     try { await action(); await load(); } catch (e) { setError(e.message); }
   }
 
-  if (!drafts) return <Screen><Muted>Loading…</Muted></Screen>;
+  if (!drafts) return <Screen><ErrorText>{error}</ErrorText>{error ? null : <Muted>Loading…</Muted>}</Screen>;
 
   return (
     <Screen onRefresh={load}>

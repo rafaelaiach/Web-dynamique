@@ -134,31 +134,60 @@ async function getOwnedProperty(db, propertyId, user) {
   return p;
 }
 
-/** New listings always start as Draft, with a history row and a placeholder image. */
-export async function createListing(seller, values) {
-  if (seller.role !== 'seller') throw new Error('Only sellers can create listings');
+/**
+ * New listings always start as Draft, with a history row and a photo (or the "No image" placeholder).
+ * A seller creates their own listing. An agent creates one on behalf of a seller (values.seller_id)
+ * and becomes its agent.
+ */
+export async function createListing(user, values) {
+  if (user.role !== 'seller' && user.role !== 'agent') throw new Error('Only sellers and agents can create listings');
   const errors = validateListing(values);
+  if (user.role === 'agent' && !values.seller_id) errors.seller_id = 'Choose the seller';
   if (Object.keys(errors).length) throw Object.assign(new Error('Please fix the highlighted fields'), { errors });
   const v = clean(values);
   const db = await getDb();
+  let sellerId = user.id;
+  let agentId = null;
+  if (user.role === 'agent') {
+    const seller = await db.getFirstAsync("SELECT id FROM users WHERE id = ? AND role = 'seller'", values.seller_id);
+    if (!seller) throw new Error('Seller not found');
+    sellerId = seller.id;
+    agentId = user.id;
+  }
   let id;
   await db.withTransactionAsync(async () => {
     const r = await db.runAsync(
-      `INSERT INTO properties (seller_id, title, description, price, listing_type, property_type,
+      `INSERT INTO properties (seller_id, agent_id, title, description, price, listing_type, property_type,
          address_line, city, postcode, bedrooms, bathrooms, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft')`,
-      seller.id, v.title, v.description, v.price, v.listing_type, v.property_type,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft')`,
+      sellerId, agentId, v.title, v.description, v.price, v.listing_type, v.property_type,
       v.address_line, v.city, v.postcode, v.bedrooms, v.bathrooms
     );
     id = r.lastInsertRowId;
-    // Images can be mocked (brief): no real upload, the card shows the "No image" frame.
-    await db.runAsync('INSERT INTO property_images (property_id, uri, sort_order) VALUES (?, ?, 0)', id, 'placeholder');
+    // Images can be mocked (brief): a key from the demo photo sets, or "placeholder" for the "No image" frame.
+    await db.runAsync('INSERT INTO property_images (property_id, uri, sort_order) VALUES (?, ?, 0)', id, values.photo || 'placeholder');
     await db.runAsync(
-      "INSERT INTO status_history (property_id, from_status, to_status, changed_by, note) VALUES (?, NULL, 'draft', ?, 'Listing created')",
-      id, seller.id
+      "INSERT INTO status_history (property_id, from_status, to_status, changed_by, note) VALUES (?, NULL, 'draft', ?, ?)",
+      id, user.id, user.role === 'agent' ? 'Listing created by agent' : 'Listing created'
     );
   });
   return id;
+}
+
+/** All sellers, for the agent's "on behalf of" choice. */
+export async function getSellers() {
+  const db = await getDb();
+  return db.getAllAsync("SELECT id, full_name, email FROM users WHERE role = 'seller' ORDER BY full_name");
+}
+
+/** Replaces the listing's photo (photos are not locked: they can change at any status). */
+export async function setListingPhoto(user, propertyId, photoKey) {
+  const db = await getDb();
+  await getOwnedProperty(db, propertyId, user);
+  await db.withTransactionAsync(async () => {
+    await db.runAsync('DELETE FROM property_images WHERE property_id = ?', propertyId);
+    await db.runAsync('INSERT INTO property_images (property_id, uri, sort_order) VALUES (?, ?, 0)', propertyId, photoKey || 'placeholder');
+  });
 }
 
 /**

@@ -24,6 +24,10 @@ export function AuthProvider({ children }) {
     logout() {
       setUser(null);
     },
+    // After the profile is edited, show the new name everywhere.
+    updateUser(u) {
+      setUser(u);
+    },
   }), [user]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

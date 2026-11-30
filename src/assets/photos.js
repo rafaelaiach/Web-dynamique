@@ -49,3 +49,6 @@ export function propertyPhotos(key) {
 export function mainPhoto(key) {
   return propertyPhotos(key)[0] || null;
 }
+
+/** Photo sets a seller can pick for a listing (images are mocked, as the brief allows). */
+export const PHOTO_SETS = Object.keys(PHOTOS);

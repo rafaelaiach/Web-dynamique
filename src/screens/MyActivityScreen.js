@@ -7,7 +7,7 @@ import PrimaryButton from '../components/PrimaryButton';
 import PropertyCard from '../components/PropertyCard';
 import { ErrorText, Item, Muted, P, Screen, Section } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
-import { getEnquiriesForBuyer } from '../services/EnquiryService';
+import { deleteEnquiry, getEnquiriesForBuyer } from '../services/EnquiryService';
 import { getBuyerActivity, withdraw } from '../services/OfferService';
 import { getFavourites } from '../services/PropertyService';
 import { getViewingsForBuyer, updateViewing } from '../services/ViewingService';
@@ -19,10 +19,14 @@ export default function MyActivityScreen({ navigation }) {
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
-    const [activity, enquiries, favourites, viewings] = await Promise.all([
-      getBuyerActivity(user.id), getEnquiriesForBuyer(user.id), getFavourites(user.id), getViewingsForBuyer(user.id),
-    ]);
-    setData({ ...activity, enquiries, favourites, viewings });
+    try {
+      const [activity, enquiries, favourites, viewings] = await Promise.all([
+        getBuyerActivity(user.id), getEnquiriesForBuyer(user.id), getFavourites(user.id), getViewingsForBuyer(user.id),
+      ]);
+      setData({ ...activity, enquiries, favourites, viewings });
+    } catch (e) {
+      setError(e.message);
+    }
   }, [user.id]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -33,7 +37,7 @@ export default function MyActivityScreen({ navigation }) {
   }
   const doWithdraw = (kind, id) => run(() => withdraw(kind, id, user));
 
-  if (!data) return <Screen><Muted>Loading…</Muted></Screen>;
+  if (!data) return <Screen><ErrorText>{error}</ErrorText>{error ? null : <Muted>Loading…</Muted>}</Screen>;
   const open = (pid) => navigation.navigate('PropertyDetail', { id: pid });
 
   return (
@@ -80,6 +84,7 @@ export default function MyActivityScreen({ navigation }) {
           <Item key={e.id}>
             <P onPress={() => open(e.property_id)}>{e.property_title}: “{e.message}”</P>
             {e.reply ? <P>Answer from {e.replied_by_name}: {e.reply}</P> : <Muted>Waiting for an answer.</Muted>}
+            <PrimaryButton title="Delete question" variant="outline" onPress={() => run(() => deleteEnquiry(e.id, user))} />
           </Item>
         ))}
         {!data.enquiries.length ? <EmptyState title="No questions yet." /> : null}

@@ -22,12 +22,13 @@ export default function MakeOfferScreen({ route, navigation }) {
 
   useEffect(() => {
     getPropertyById(id).then((p) => {
+      if (!p) { setError('This property no longer exists.'); return; }
       setProperty(p);
-      navigation.setOptions({ title: p && p.listing_type === 'rent' ? 'Apply to rent' : 'Make an offer' });
-    });
+      navigation.setOptions({ title: p.listing_type === 'rent' ? 'Apply to rent' : 'Make an offer' });
+    }).catch((e) => setError(e.message));
   }, [id, navigation]);
 
-  if (!property) return <Screen><Muted>Loading…</Muted></Screen>;
+  if (!property) return <Screen><ErrorText>{error}</ErrorText>{error ? null : <Muted>Loading…</Muted>}</Screen>;
   const isSale = property.listing_type === 'sale';
 
   async function submit() {

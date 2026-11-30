@@ -57,3 +57,11 @@ export async function closeEnquiry(id, user) {
   await getForStaff(db, id, user);
   await db.runAsync("UPDATE enquiries SET status = 'closed' WHERE id = ?", id);
 }
+
+/** The buyer deletes one of their own questions. */
+export async function deleteEnquiry(id, buyer) {
+  const db = await getDb();
+  const e = await db.getFirstAsync('SELECT buyer_id FROM enquiries WHERE id = ?', id);
+  if (!e || e.buyer_id !== buyer.id) throw new Error('Question not found');
+  await db.runAsync('DELETE FROM enquiries WHERE id = ?', id);
+}

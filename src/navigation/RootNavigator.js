@@ -61,7 +61,8 @@ function RoleTabs() {
         tabBarIconStyle: { display: 'none' },
         tabBarActiveTintColor: colors.text,
         tabBarInactiveTintColor: colors.muted,
-        tabBarLabelStyle: { fontSize: font.body },
+        // Smaller text when there are 5 tabs (agent), so no name is cut.
+        tabBarLabelStyle: { fontSize: user.role === 'agent' ? font.small : font.body },
         tabBarStyle: { borderTopColor: colors.line, borderTopWidth: 1 },
         tabBarItemStyle: { justifyContent: 'center' },
       }}

@@ -1,15 +1,20 @@
-// Seller: create a new listing, or edit an existing one.
-// From Under Offer on, price / type / location are shown as locked (read-only).
+// Seller (or managing agent): create a new listing, or edit an existing one.
+// An agent creating a listing chooses the seller it is for.
+// From Under Offer on, price / type / location are shown as locked (read-only). The photo can always change.
 
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { PHOTO_SETS, mainPhoto } from '../assets/photos';
 import Chip from '../components/Chip';
 import PrimaryButton from '../components/PrimaryButton';
+import PropertyPhoto from '../components/PropertyPhoto';
 import TextField from '../components/TextField';
 import { ErrorText, Muted, P, Row, Screen } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { isFieldLocked } from '../services/ListingLifecycle';
-import { createListing, getPropertyById, updateListing, validateListing } from '../services/PropertyService';
+import {
+  createListing, getPropertyById, getSellers, setListingPhoto, updateListing, validateListing,
+} from '../services/PropertyService';
 import { capitalise, formatPrice, PROPERTY_TYPES, statusLabel } from '../theme';
 
 const EMPTY = {
@@ -31,19 +36,36 @@ export default function EditListingScreen({ route, navigation }) {
   const [formError, setFormError] = useState('');
   const [loading, setLoading] = useState(!!id);
   const [saving, setSaving] = useState(false);
+  const [photo, setPhoto] = useState('placeholder');
+  const [initialPhoto, setInitialPhoto] = useState('placeholder');
+  const [sellers, setSellers] = useState([]);
+  const [sellerId, setSellerId] = useState(null);
+  const forSeller = !id && user.role === 'agent';
 
   useEffect(() => {
     navigation.setOptions({ title: id ? 'Edit listing' : 'New listing' });
-    if (!id) return;
+    if (!id) {
+      if (forSeller) getSellers().then(setSellers).catch((e) => setFormError(e.message));
+      return;
+    }
     (async () => {
-      const p = await getPropertyById(id);
-      if (p) {
-        setStatus(p.status);
-        setValues(Object.fromEntries(Object.keys(EMPTY).map((k) => [k, p[k] == null ? '' : String(p[k])])));
+      try {
+        const p = await getPropertyById(id);
+        if (p) {
+          setStatus(p.status);
+          setValues(Object.fromEntries(Object.keys(EMPTY).map((k) => [k, p[k] == null ? '' : String(p[k])])));
+          setPhoto(p.image || 'placeholder');
+          setInitialPhoto(p.image || 'placeholder');
+        } else {
+          setFormError('This property no longer exists.');
+        }
+      } catch (e) {
+        setFormError(e.message);
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     })();
-  }, [id, navigation]);
+  }, [id, navigation, forSeller]);
 
   const set = (field) => (text) => {
     setValues((v) => ({ ...v, [field]: text }));
@@ -62,9 +84,11 @@ export default function EditListingScreen({ route, navigation }) {
         // Only send fields that can still be changed at this status.
         const editable = Object.fromEntries(Object.entries(values).filter(([k]) => !locked(k)));
         await updateListing(user, id, editable);
+        if (photo !== initialPhoto) await setListingPhoto(user, id, photo);
         navigation.goBack();
       } else {
-        const newId = await createListing(user, values);
+        if (forSeller && !sellerId) { setErrors({ seller_id: 'Choose the seller' }); throw new Error('Choose the seller this listing is for.'); }
+        const newId = await createListing(user, { ...values, photo, seller_id: sellerId });
         navigation.replace('PropertyDetail', { id: newId });
       }
     } catch (err) {
@@ -91,6 +115,18 @@ export default function EditListingScreen({ route, navigation }) {
         <Muted>This property is {statusLabel(status).toLowerCase()}. Price, type and location can no longer be changed.</Muted>
       ) : null}
       <ErrorText>{formError}</ErrorText>
+
+      {forSeller ? (
+        <View style={{ gap: 4 }}>
+          <Muted>Seller (you list it on their behalf)</Muted>
+          <Row>
+            {sellers.map((s) => (
+              <Chip key={s.id} label={s.full_name} selected={sellerId === s.id} onPress={() => { setSellerId(s.id); setErrors((e) => ({ ...e, seller_id: undefined })); }} />
+            ))}
+          </Row>
+          <ErrorText>{errors.seller_id}</ErrorText>
+        </View>
+      ) : null}
 
       <TextField label="Title" value={values.title} onChangeText={set('title')} error={errors.title} />
       <TextField label="Description" value={values.description} onChangeText={set('description')} multiline />
@@ -135,7 +171,14 @@ export default function EditListingScreen({ route, navigation }) {
           keyboardType="number-pad" style={{ flex: 1 }} />
       </Row>
 
-      <Muted>Photos are simulated: new listings show a “No image” frame.</Muted>
+      <View style={{ gap: 4 }}>
+        <Muted>Photo (images are mocked: pick one of the demo photo sets)</Muted>
+        <Row>
+          <Chip label="No photo" selected={photo === 'placeholder'} onPress={() => setPhoto('placeholder')} />
+          {PHOTO_SETS.map((k, i) => <Chip key={k} label={`Set ${i + 1}`} selected={photo === k} onPress={() => setPhoto(k)} />)}
+        </Row>
+        <PropertyPhoto photo={mainPhoto(photo)} style={{ width: 160, height: 110 }} />
+      </View>
       <PrimaryButton title={id ? 'Save changes' : 'Save as draft'} onPress={save} loading={saving} />
       <PrimaryButton title="Cancel" variant="outline" onPress={() => navigation.goBack()} />
     </Screen>

@@ -249,4 +249,66 @@ await assert.rejects(db.runAsync("UPDATE properties SET status='active' WHERE st
   await db.runAsync("UPDATE properties SET status='sold' WHERE title='Oak Lane Studio'");
   await db.runAsync("UPDATE properties SET status='active' WHERE title='Oak Lane Studio'");
 }), /Invalid status transition/); ok('Triggers still active after reset');
+
+// ---------------- Week 5: agent functions, full CRUD ----------------
+const u = { buyer: await Auth.login('buyer@cityestate.com', 'password123'), seller: await Auth.login('seller@cityestate.com', 'password123'),
+  agent: await Auth.login('agent@cityestate.com', 'password123'), lena: await Auth.login('lena@cityestate.com', 'password123') };
+
+// Agent creates a listing for a seller, with a photo
+const sellers = await Prop.getSellers();
+assert.deepEqual(sellers.map((x) => x.full_name), ['Lena Moore', 'Rob Ahmed']); ok('Agent can pick the seller');
+await assert.rejects(Prop.createListing(u.agent, form), /fix the highlighted/);
+const agentListing = await Prop.createListing(u.agent, { ...form, seller_id: u.lena.id, photo: 'flat1' });
+let al = await Prop.getPropertyById(agentListing);
+assert.equal(al.seller_id, u.lena.id); assert.equal(al.agent_id, u.agent.id); assert.equal(al.image, 'flat1'); assert.equal(al.status, 'draft');
+assert.equal(al.history[0].note, 'Listing created by agent'); ok('Agent creates a listing on behalf of a seller (draft, agent assigned, photo)');
+assert.ok((await Prop.getPropertiesForSeller(u.lena.id)).some((p) => p.id === agentListing)); ok('Listing appears in the seller\'s My listings');
+
+// Photos (property_images CRUD)
+await Prop.setListingPhoto(u.lena, agentListing, 'house2');
+assert.equal((await Prop.getPropertyById(agentListing)).image, 'house2');
+await Prop.setListingPhoto(u.agent, agentListing, null);
+assert.equal((await Prop.getPropertyById(agentListing)).image, 'placeholder');
+await assert.rejects(Prop.setListingPhoto(u.seller, agentListing, 'house1'), /your own/); ok('Change / remove a listing photo (owner or agent only)');
+
+// Agent to-do counts
+const todo = await Stats.getAgentTodo(u.agent.id);
+assert.ok(todo.drafts >= 1); assert.equal(todo.viewings, 1); assert.equal(todo.questions, 1); assert.equal(todo.decisions, 3);
+assert.equal(todo.unassigned, 1); // Meadow Bungalow (Oak Lane was marked sold just above) ok('Agent to-do: drafts, decisions, viewings, questions, unassigned');
+
+// Buyer deletes a question
+const qId = (await Enq.getEnquiriesForBuyer(u.buyer.id))[0].id;
+await assert.rejects(Enq.deleteEnquiry(qId, u.seller), /not found/);
+await Enq.deleteEnquiry(qId, u.buyer);
+assert.equal((await Enq.getEnquiriesForBuyer(u.buyer.id)).length, 0); ok('Buyer deletes own question');
+
+// Users: update, password, delete
+const upd = await Auth.updateProfile(u.buyer.id, { fullName: '  Amira K. Khan ', phone: '' });
+assert.equal(upd.fullName, 'Amira K. Khan'); assert.equal(upd.phone, null);
+await assert.rejects(Auth.updateProfile(u.buyer.id, { fullName: 'A' }), /full name/); ok('Update profile');
+await assert.rejects(Auth.changePassword(u.buyer.id, 'nope', 'newpass1', 'newpass1'), /current password/);
+await assert.rejects(Auth.changePassword(u.buyer.id, 'password123', 'newpass1', 'other'), /do not match/);
+await Auth.changePassword(u.buyer.id, 'password123', 'newpass1', 'newpass1');
+await assert.rejects(Auth.login('buyer@cityestate.com', 'password123'), /Wrong password/);
+assert.equal((await Auth.login('buyer@cityestate.com', 'newpass1')).id, u.buyer.id); ok('Change password (old one stops working)');
+
+const temp = await Auth.register({ fullName: 'Temp Buyer', email: 'temp@test.com', password: 'secret1', role: 'buyer' });
+const elmId = (await Prop.searchProperties({ city: 'Bristol' }))[0].id;
+await Offer.makeOffer(temp.id, elmId, 280000);
+await Prop.toggleFavourite(temp.id, elmId);
+await assert.rejects(Auth.deleteAccount(temp.id, 'wrong'), /Wrong password/);
+await Auth.deleteAccount(temp.id, 'secret1');
+assert.equal(await Auth.getUser(temp.id), null);
+assert.equal((await db.getFirstAsync('SELECT COUNT(*) AS n FROM offers WHERE buyer_id = ?', temp.id)).n, 0);
+assert.equal((await db.getFirstAsync('SELECT COUNT(*) AS n FROM favourites WHERE user_id = ?', temp.id)).n, 0); ok('Delete buyer account: offers and favourites removed too');
+await assert.rejects(Auth.deleteAccount(u.agent.id, 'password123'), /status history/); ok('Agent with history cannot be deleted');
+const jackson = (await Prop.getPropertiesForSeller(u.seller.id)).find((p) => p.title === 'Jackson Avenue');
+const jOffer = (await Offer.getDecisionsForProperty(jackson.id)).items.find((o) => o.status === 'pending');
+await Offer.acceptOffer(jOffer.id, u.seller);
+await assert.rejects(Auth.deleteAccount(u.seller.id, 'password123'), /under offer/); ok('Seller with a property under offer cannot be deleted');
+const tempSeller = await Auth.register({ fullName: 'Temp Seller', email: 'tseller@test.com', password: 'secret1', role: 'seller' });
+const tsId = await Prop.createListing(tempSeller, form);
+await Life.changeStatus(tsId, 'active', tempSeller.id);
+await Auth.deleteAccount(tempSeller.id, 'secret1');
+assert.equal(await Prop.getPropertyById(tsId), null); ok('Delete seller account: their listings and history removed');
 console.log(`\nAll ${n} checks passed.`);

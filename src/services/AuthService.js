@@ -58,3 +58,73 @@ export async function register({ fullName, email, password, role, phone }) {
   const row = await db.getFirstAsync('SELECT * FROM users WHERE id = ?', r.lastInsertRowId);
   return toUser(row);
 }
+
+// ---------------------------------------------------------------
+// Week 5: update and delete the account (CRUD on users)
+// ---------------------------------------------------------------
+
+export async function getUser(id) {
+  const db = await getDb();
+  const row = await db.getFirstAsync('SELECT * FROM users WHERE id = ?', id);
+  return row ? toUser(row) : null;
+}
+
+/** Name and phone. */
+export async function updateProfile(userId, { fullName, phone }) {
+  if (!fullName || fullName.trim().length < 2) throw new Error('Enter your full name.');
+  const db = await getDb();
+  await db.runAsync('UPDATE users SET full_name = ?, phone = ? WHERE id = ?',
+    fullName.trim(), phone && phone.trim() ? phone.trim() : null, userId);
+  return getUser(userId);
+}
+
+export async function changePassword(userId, currentPassword, newPassword, confirmPassword) {
+  if (!newPassword || newPassword.length < 6) throw new Error('Use at least 6 characters.');
+  if (newPassword !== confirmPassword) throw new Error('The two passwords do not match.');
+  const db = await getDb();
+  const row = await db.getFirstAsync('SELECT email, password_hash FROM users WHERE id = ?', userId);
+  if (!row) throw new Error('Account not found');
+  if ((await hashPassword(row.email, currentPassword || '')) !== row.password_hash) {
+    throw new Error('Your current password is wrong.');
+  }
+  await db.runAsync('UPDATE users SET password_hash = ? WHERE id = ?', await hashPassword(row.email, newPassword), userId);
+}
+
+/**
+ * Deletes the account and, through ON DELETE CASCADE, everything that belongs to it
+ * (a seller's properties, a buyer's offers, favourites, questions and viewings).
+ * Refused when it would break the history of a deal.
+ */
+export async function deleteAccount(userId, password) {
+  const db = await getDb();
+  const row = await db.getFirstAsync('SELECT * FROM users WHERE id = ?', userId);
+  if (!row) throw new Error('Account not found');
+  if ((await hashPassword(row.email, password || '')) !== row.password_hash) throw new Error('Wrong password.');
+
+  if (row.role === 'seller') {
+    const busy = await db.getFirstAsync(
+      "SELECT COUNT(*) AS n FROM properties WHERE seller_id = ? AND status = 'under_offer'", userId);
+    if (busy.n) throw new Error('One of your properties is under offer. Finish or cancel the deal first.');
+  }
+  if (row.role === 'buyer') {
+    const accepted = await db.getFirstAsync(
+      `SELECT (SELECT COUNT(*) FROM offers WHERE buyer_id = ? AND status = 'accepted')
+            + (SELECT COUNT(*) FROM rental_applications WHERE buyer_id = ? AND status = 'accepted') AS n`, userId, userId);
+    if (accepted.n) throw new Error('You have an accepted offer or application. Ask the seller to finish or cancel the deal first.');
+  }
+  // The status history must keep who changed what, so a user who changed the status of
+  // someone else's property (an agent) cannot be deleted.
+  const history = await db.getFirstAsync(
+    `SELECT COUNT(*) AS n FROM status_history h JOIN properties p ON p.id = h.property_id
+     WHERE h.changed_by = ? AND p.seller_id <> ?`, userId, userId);
+  if (history.n) throw new Error('Your name is in the status history of other properties, so this account cannot be deleted.');
+
+  await db.withTransactionAsync(async () => {
+    // Optional links: keep the rows, forget who did it.
+    await db.runAsync('UPDATE enquiries SET replied_by = NULL WHERE replied_by = ?', userId);
+    await db.runAsync('UPDATE offers SET decided_by = NULL WHERE decided_by = ?', userId);
+    await db.runAsync('UPDATE rental_applications SET decided_by = NULL WHERE decided_by = ?', userId);
+    await db.runAsync('UPDATE viewings SET agent_id = NULL WHERE agent_id = ?', userId);
+    await db.runAsync('DELETE FROM users WHERE id = ?', userId);
+  });
+}

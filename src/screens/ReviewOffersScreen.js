@@ -23,9 +23,17 @@ export default function ReviewOffersScreen({ route }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
+  const [missing, setMissing] = useState(false);
+
   const load = useCallback(async () => {
-    setProperty(await getPropertyById(id));
-    setData(await getDecisionsForProperty(id));
+    try {
+      const p = await getPropertyById(id);
+      if (!p) { setMissing(true); return; }
+      setProperty(p);
+      setData(await getDecisionsForProperty(id));
+    } catch (e) {
+      setError(e.message);
+    }
   }, [id]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -47,7 +55,8 @@ export default function ReviewOffersScreen({ route }) {
     ]);
   }
 
-  if (!property) return <Screen><Muted>Loading…</Muted></Screen>;
+  if (missing) return <Screen><EmptyState title="Property not found." message="It may have been deleted." /></Screen>;
+  if (!property) return <Screen><ErrorText>{error}</ErrorText>{error ? null : <Muted>Loading…</Muted>}</Screen>;
   const pending = data.items.filter((i) => i.status === 'pending').length;
 
   return (

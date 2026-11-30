@@ -30,6 +30,33 @@ The login screen has buttons that fill these in.
 | Three GUI screens besides login | Buyer **Browse** (`HomeScreen.js`), Seller **My listings** (`MyListingsScreen.js`), Agent **Dashboard** (`AgentDashboardScreen.js`), plus Property detail and Profile |
 | Database connection | `src/db/database.js` (expo-sqlite). The login screen shows "Connected to cityestate.db · 9 tables" |
 
+## Week 5 checklist (final)
+
+**All agent functionalities** (log in as `agent@cityestate.com`):
+
+- **Dashboard**: a "To do" list (drafts to review, offers to decide, viewings to confirm, questions, properties with no agent;
+  tap a line to open the right tab) and the three statistics from the brief
+- **Properties**: every property, filters and search; take on / hand back a property; **+ New listing for a seller**
+- Edit managed properties (and their photo), change their status, accept / reject offers and applications, mark Sold / Rented
+- **Review**: approve drafts or send them back with a reason
+- **Inbox**: confirm, decline or complete viewings; answer and close questions
+
+**Database CRUD** on every main table:
+
+| Table | Create | Read | Update | Delete |
+|---|---|---|---|---|
+| users | Register | Login, Profile | Edit details, change password | Delete account |
+| properties | New listing (seller or agent) | Browse, Listings, Properties | Edit listing, status changes | Delete listing |
+| property_images | Photo chosen on the form | Every list and property page | Change the photo | "No photo" |
+| offers / rental_applications | Make an offer / apply | Activity, Offers | Accept, reject, withdraw | Deleted with the account |
+| enquiries | Ask a question | Activity, Inbox | Answer, close | Buyer deletes own question |
+| viewings | Book a viewing | Activity, Inbox | Confirm, decline, done, cancel | Deleted with the account |
+| favourites | Save | Activity | – | Remove |
+
+**Runs without errors**: every screen shows a message instead of crashing if something fails or a property was deleted.
+Checked with `npx expo lint`, `npx expo export` (Android and iOS), the 90 automatic checks of `npm test`, and a click-through
+of all three accounts.
+
 ## Week 4 checklist
 
 **All buyer functionalities** (log in as `buyer@cityestate.com`):
@@ -85,7 +112,7 @@ src/
   screens/             one file per screen
   services/            Auth, Property, Stats, ListingLifecycle, Offer, Enquiry, Agent, Viewing (all SQL lives here)
   theme.js             black / white colours, spacing, font sizes, price formatting
-tests/                 npm test: 79 checks against a real SQLite database
+tests/                 npm test: 90 checks against a real SQLite database
 ```
 
 ## Database rules (enforced by SQLite itself)

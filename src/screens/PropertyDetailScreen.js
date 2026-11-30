@@ -32,10 +32,15 @@ export default function PropertyDetailScreen({ route, navigation }) {
 
   // Reload every time the screen comes back into view (e.g. after editing).
   const load = useCallback(async () => {
-    const p = await getPropertyById(id);
-    setProperty(p);
-    if (p && user.role === 'buyer') setSaved(await isFavourite(user.id, id));
-    setLoading(false);
+    try {
+      const p = await getPropertyById(id);
+      setProperty(p);
+      if (p && user.role === 'buyer') setSaved(await isFavourite(user.id, id));
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
   }, [id, user]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -65,6 +70,7 @@ export default function PropertyDetailScreen({ route, navigation }) {
   }
 
   if (loading) return <Screen><Muted>Loading…</Muted></Screen>;
+  if (!property && error) return <Screen><ErrorText>{error}</ErrorText></Screen>;
   if (!property) return <Screen><EmptyState title="Property not found." message="It may have been deleted." /></Screen>;
 
   const p = property;
@@ -114,7 +120,7 @@ export default function PropertyDetailScreen({ route, navigation }) {
               <PrimaryButton title="Book a viewing" variant="outline" onPress={() => navigation.navigate('BookViewing', { id: p.id })} />
             ) : null}
             <PrimaryButton title={saved ? 'Saved (tap to remove)' : 'Save to favourites'} variant="outline"
-              onPress={async () => setSaved(await toggleFavourite(user.id, p.id))} />
+              onPress={() => run(async () => setSaved(await toggleFavourite(user.id, p.id)))} />
             <TextField label="Ask a question" value={question} onChangeText={(t) => { setQuestion(t); setQuestionSent(false); }}
               multiline placeholder="e.g. Is parking included?" />
             <PrimaryButton title="Send question" variant="outline" onPress={ask} disabled={!question.trim()} />

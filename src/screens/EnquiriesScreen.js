@@ -19,9 +19,13 @@ export default function EnquiriesScreen() {
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
-    const [q, v] = await Promise.all([getEnquiriesForStaff(user), getViewingsForStaff(user)]);
-    setItems(q);
-    setViewings(v);
+    try {
+      const [q, v] = await Promise.all([getEnquiriesForStaff(user), getViewingsForStaff(user)]);
+      setItems(q);
+      setViewings(v);
+    } catch (e) {
+      setError(e.message);
+    }
   }, [user]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -30,7 +34,7 @@ export default function EnquiriesScreen() {
     try { await action(); await load(); } catch (e) { setError(e.message); }
   }
 
-  if (!items) return <Screen><Muted>Loading…</Muted></Screen>;
+  if (!items) return <Screen><ErrorText>{error}</ErrorText>{error ? null : <Muted>Loading…</Muted>}</Screen>;
   const openCount = items.filter((e) => e.status === 'open').length;
 
   return (

@@ -22,7 +22,11 @@ export default function BookViewingScreen({ route, navigation }) {
   const [saving, setSaving] = useState(false);
   const [sent, setSent] = useState(false);
 
-  useEffect(() => { getPropertyById(id).then(setProperty); }, [id]);
+  useEffect(() => {
+    getPropertyById(id)
+      .then((p) => (p ? setProperty(p) : setError('This property no longer exists.')))
+      .catch((e) => setError(e.message));
+  }, [id]);
 
   // Tomorrow and the 13 days after it.
   const days = useMemo(() => Array.from({ length: 14 }, (_, i) => {
@@ -44,7 +48,7 @@ export default function BookViewingScreen({ route, navigation }) {
     }
   }
 
-  if (!property) return <Screen><Muted>Loading…</Muted></Screen>;
+  if (!property) return <Screen><ErrorText>{error}</ErrorText>{error ? null : <Muted>Loading…</Muted>}</Screen>;
 
   if (sent) {
     return (

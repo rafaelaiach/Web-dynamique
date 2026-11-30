@@ -2,35 +2,61 @@
 // plus the properties this agent manages.
 
 import { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import PropertyCard from '../components/PropertyCard';
-import { KeyValue, Muted, Screen, Section } from '../components/ui';
+import { ErrorText, KeyValue, Muted, Screen, Section } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { getPropertiesForAgent } from '../services/PropertyService';
-import { getAgentStats } from '../services/StatsService';
+import { getAgentStats, getAgentTodo } from '../services/StatsService';
 import { capitalise, colors, font, formatPrice, spacing } from '../theme';
 
 export default function AgentDashboardScreen({ navigation }) {
   const { user } = useAuth();
   const [stats, setStats] = useState(null);
   const [managed, setManaged] = useState([]);
+  const [todo, setTodo] = useState(null);
+  const [error, setError] = useState('');
 
   const load = useCallback(async () => {
-    const [s, m] = await Promise.all([getAgentStats(), getPropertiesForAgent(user.id)]);
-    setStats(s);
-    setManaged(m);
+    try {
+      setError('');
+      const [s, m, t] = await Promise.all([getAgentStats(), getPropertiesForAgent(user.id), getAgentTodo(user.id)]);
+      setStats(s);
+      setManaged(m);
+      setTodo(t);
+    } catch (e) {
+      setError(e.message);
+    }
   }, [user.id]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  if (!stats) return <Screen><Muted>Loading…</Muted></Screen>;
+  if (!stats) return <Screen><ErrorText>{error}</ErrorText><Muted>{error ? '' : 'Loading…'}</Muted></Screen>;
+
+  // Each line opens the tab where the work is done.
+  const todoLine = (label, count, tab) => (
+    <Pressable key={label} onPress={() => navigation.navigate(tab)}>
+      <KeyValue label={`${label} →`} value={count} />
+    </Pressable>
+  );
 
   const avg = (type) => stats.averagePrice.find((a) => a.listing_type === type);
   const maxOffers = Math.max(1, ...stats.offerCounts.map((o) => o.total_offers));
 
   return (
     <Screen onRefresh={load}>
+      <ErrorText>{error}</ErrorText>
+      {todo ? (
+        <Section title="To do">
+          {todoLine('Drafts to review', todo.drafts, 'Review')}
+          {todoLine('Offers / applications to decide', todo.decisions, 'Properties')}
+          {todoLine('Viewings to confirm', todo.viewings, 'Inbox')}
+          {todoLine('Questions to answer', todo.questions, 'Inbox')}
+          {todoLine('Properties with no agent', todo.unassigned, 'Properties')}
+        </Section>
+      ) : null}
+
       <Section title="Overview">
         <KeyValue label="Active listings" value={stats.totalActive} />
         <KeyValue label="Drafts to review" value={stats.awaitingReview} />

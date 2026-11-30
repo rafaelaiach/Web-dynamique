@@ -6,7 +6,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import EmptyState from '../components/EmptyState';
 import PrimaryButton from '../components/PrimaryButton';
 import PropertyCard from '../components/PropertyCard';
-import { Muted, Screen } from '../components/ui';
+import { ErrorText, Muted, Screen } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { getPropertiesForSeller } from '../services/PropertyService';
 
@@ -14,10 +14,17 @@ export default function MyListingsScreen({ navigation }) {
   const { user } = useAuth();
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   const load = useCallback(async () => {
-    setListings(await getPropertiesForSeller(user.id));
-    setLoading(false);
+    try {
+      setError('');
+      setListings(await getPropertiesForSeller(user.id));
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
   }, [user.id]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -30,6 +37,7 @@ export default function MyListingsScreen({ navigation }) {
   return (
     <Screen onRefresh={load}>
       <PrimaryButton title="+ New listing" onPress={() => navigation.navigate('EditListing')} />
+      <ErrorText>{error}</ErrorText>
       <Muted>
         {listings.length} listings · {count('active')} active · {count('under_offer')} under offer · {count('draft')} draft
       </Muted>
