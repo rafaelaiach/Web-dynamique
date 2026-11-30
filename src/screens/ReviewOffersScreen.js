@@ -57,6 +57,7 @@ export default function ReviewOffersScreen({ route }) {
   if (missing) return <Screen><EmptyState title="Property not found." message="It may have been deleted." /></Screen>;
   if (!property) return <Screen><ErrorText>{error}</ErrorText>{error ? null : <Muted>Loading…</Muted>}</Screen>;
   const pending = data.items.filter((i) => i.status === 'pending').length;
+  const accepted = data.items.find((i) => i.status === 'accepted');
 
   return (
     <Screen onRefresh={load}>
@@ -68,6 +69,13 @@ export default function ReviewOffersScreen({ route }) {
       {property.status === 'under_offer' ? (
         <Section title="Deal in progress">
           <P>An {noun} has been accepted.</P>
+          {accepted ? (
+            <PrimaryButton title="Send e-mail alert to the buyer" variant="outline" disabled={busy}
+              onPress={() => run(() => {
+                const m = templates.decision(property, noun, 'accepted', accepted.buyer_name, user);
+                return sendEmail(accepted.buyer_email, m.subject, m.body);
+              })} />
+          ) : null}
           <PrimaryButton title={isOffer ? 'Mark as sold' : 'Mark as rented'} disabled={busy}
             onPress={() => run(() => completeDeal(id, user))} />
           <PrimaryButton title="Deal fell through (back to Active)" variant="outline" disabled={busy}

@@ -198,7 +198,7 @@ export default function PropertyDetailScreen({ route, navigation }) {
           <Section title="Agent (you manage this property)">
             {!done ? <PrimaryButton title="Edit listing" onPress={() => navigation.navigate('EditListing', { id: p.id })} /> : null}
             {p.status === 'draft' ? (
-              <PrimaryButton title="Review this draft" onPress={() => navigation.navigate('Review')} />
+              <PrimaryButton title="Review this draft" onPress={() => navigation.navigate('Main', { screen: 'Review' })} />
             ) : null}
             {p.status === 'active' ? (
               <PrimaryButton title="Take off the market (back to draft)" variant="outline"

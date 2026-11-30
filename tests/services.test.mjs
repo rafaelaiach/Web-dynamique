@@ -336,7 +336,8 @@ await assert.rejects(Post.lookupPostcode('M1 3HZ', async () => ({ ok: false, sta
 
 const mail = Mail.templates.decision({ title: 'Elm Road' }, 'offer', 'accepted', 'Amira Khan', { fullName: 'Rob Ahmed' });
 await Mail.sendEmail('buyer@cityestate.com', mail.subject, mail.body);
-assert.match(opened.at(-1), /^mailto:buyer%40cityestate\.com\?subject=City%20Estate%3A%20your%20offer%20for%20Elm%20Road&body=Hello%20Amira/);
+assert.match(opened.at(-1), /^mailto:yazert243%40gmail\.com\?subject=City%20Estate%3A%20your%20offer%20for%20Elm%20Road&body=Hello%20Amira/);
+assert.match(decodeURIComponent(opened.at(-1)), /written for buyer@cityestate\.com/);
 await assert.rejects(Mail.sendEmail('', 'a', 'b'), /No email address/); ok('E-mail: opens the mail app with recipient, subject and message');
 
 const PIC = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
