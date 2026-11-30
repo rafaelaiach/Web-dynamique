@@ -34,7 +34,7 @@ export function validateRegister({ fullName, email, password, confirmPassword, r
 }
 
 function toUser(row) {
-  return { id: row.id, fullName: row.full_name, email: row.email, role: row.role, phone: row.phone };
+  return { id: row.id, fullName: row.full_name, email: row.email, role: row.role, phone: row.phone, avatar: row.avatar || null };
 }
 
 export async function login(email, password) {
@@ -127,4 +127,16 @@ export async function deleteAccount(userId, password) {
     await db.runAsync('UPDATE viewings SET agent_id = NULL WHERE agent_id = ?', userId);
     await db.runAsync('DELETE FROM users WHERE id = ?', userId);
   });
+}
+
+/**
+ * Saves (or removes, with null) the profile photo. The picture itself is stored in the
+ * users table as a data URI, so it is "an image integrated from the database".
+ */
+export async function setAvatar(userId, dataUri) {
+  if (dataUri && !dataUri.startsWith('data:image/')) throw new Error('This file is not an image');
+  if (dataUri && dataUri.length > 3_000_000) throw new Error('This photo is too large. Choose a smaller one.');
+  const db = await getDb();
+  await db.runAsync('UPDATE users SET avatar = ? WHERE id = ?', dataUri || null, userId);
+  return getUser(userId);
 }

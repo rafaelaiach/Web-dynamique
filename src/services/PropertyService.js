@@ -182,6 +182,7 @@ export async function getSellers() {
 
 /** Replaces the listing's photo (photos are not locked: they can change at any status). */
 export async function setListingPhoto(user, propertyId, photoKey) {
+  if (photoKey && photoKey.length > 3_000_000) throw new Error('This photo is too large. Choose a smaller one.');
   const db = await getDb();
   await getOwnedProperty(db, propertyId, user);
   await db.withTransactionAsync(async () => {
@@ -226,4 +227,13 @@ export async function getFavourites(userId) {
   const db = await getDb();
   return db.getAllAsync(
     `${BASE_SELECT} JOIN favourites f ON f.property_id = p.id AND f.user_id = ? ORDER BY f.created_at DESC`, userId);
+}
+
+/** Seller and agent of a property with their email, phone and profile photo (for the contact block). */
+export async function getPropertyContacts(propertyId) {
+  const db = await getDb();
+  const rows = await db.getAllAsync(
+    `SELECT u.id, u.full_name, u.email, u.phone, u.avatar, u.role
+     FROM properties p JOIN users u ON u.id IN (p.seller_id, p.agent_id) WHERE p.id = ? ORDER BY u.role DESC`, propertyId);
+  return rows; // seller first, then agent
 }

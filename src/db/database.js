@@ -14,6 +14,9 @@ async function openAndPrepare() {
   // Foreign keys are off by default in SQLite; turn them on for this connection.
   await db.execAsync('PRAGMA foreign_keys = ON;');
   await db.execAsync(SCHEMA_SQL);
+  // Databases created before the profile photo existed: add the column.
+  const columns = await db.getAllAsync('PRAGMA table_info(users)');
+  if (!columns.some((c) => c.name === 'avatar')) await db.execAsync('ALTER TABLE users ADD COLUMN avatar TEXT;');
   await seedDatabase(db);
   return db;
 }

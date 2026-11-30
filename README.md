@@ -30,6 +30,20 @@ The login screen has buttons that fill these in.
 | Three GUI screens besides login | Buyer **Browse** (`HomeScreen.js`), Seller **My listings** (`MyListingsScreen.js`), Agent **Dashboard** (`AgentDashboardScreen.js`), plus Property detail and Profile |
 | Database connection | `src/db/database.js` (expo-sqlite). The login screen shows "Connected to cityestate.db · 9 tables" |
 
+## Extensions (beyond the brief)
+
+| Extension | Where | How |
+|---|---|---|
+| **Reading from an API** | Listing form: "Check postcode online". Property page: "Area: ..." | postcodes.io, `services/PostcodeService.js` |
+| **E-mail sent** | Property page: "Email" next to the seller / agent. Offers: "Email the buyer about this decision" | Opens the mail app with the message written, `services/EmailService.js` |
+| **Images from the database** | Profile photo. Listing photo "From my phone" | Picture stored as text (data URI) in `users.avatar` and `property_images.uri` |
+| **Scheduling of viewings** | Property page: "Book a viewing". Activity and Inbox | `services/ViewingService.js` |
+
+Other additions: favourites, questions and answers, agent "To do" list, draft review with a reason, sort,
+"Large photos" view, full-screen photo viewer, lifecycle steps on every property, "Reset demo data".
+
+The list of references is in `REFERENCES.md`.
+
 ## Week 5 checklist (final)
 
 **All agent functionalities** (log in as `agent@cityestate.com`):
@@ -54,7 +68,7 @@ The login screen has buttons that fill these in.
 | favourites | Save | Activity | – | Remove |
 
 **Runs without errors**: every screen shows a message instead of crashing if something fails or a property was deleted.
-Checked with `npx expo lint`, `npx expo export` (Android and iOS), the 90 automatic checks of `npm test`, and a click-through
+Checked with `npx expo lint`, `npx expo export` (Android and iOS), the 98 automatic checks of `npm test`, and a click-through
 of all three accounts.
 
 ## Week 4 checklist
@@ -112,7 +126,7 @@ src/
   screens/             one file per screen
   services/            Auth, Property, Stats, ListingLifecycle, Offer, Enquiry, Agent, Viewing (all SQL lives here)
   theme.js             black / white colours, spacing, font sizes, price formatting
-tests/                 npm test: 90 checks against a real SQLite database
+tests/                 npm test: 98 checks against a real SQLite database
 ```
 
 ## Database rules (enforced by SQLite itself)

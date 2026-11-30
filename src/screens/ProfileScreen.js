@@ -2,12 +2,15 @@
 // and the "Reset demo data" button.
 
 import { useState } from 'react';
+import { View } from 'react-native';
+import Avatar from '../components/Avatar';
 import PrimaryButton from '../components/PrimaryButton';
 import TextField from '../components/TextField';
-import { confirmAction, ErrorText, KeyValue, Muted, notify, Screen, Section, Title } from '../components/ui';
+import { confirmAction, ErrorText, KeyValue, Muted, notify, Row, Screen, Section, Title } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { getDatabaseInfo, resetDemoData } from '../db/database';
-import { changePassword, deleteAccount, updateProfile } from '../services/AuthService';
+import { changePassword, deleteAccount, setAvatar, updateProfile } from '../services/AuthService';
+import { pickPhoto } from '../services/PhotoPicker';
 import { capitalise } from '../theme';
 
 export default function ProfileScreen() {
@@ -41,6 +44,26 @@ export default function ProfileScreen() {
     }
   }
 
+  // Profile photo: chosen from the phone, saved in the users table.
+  async function saveAvatar(dataUri, done) {
+    setError('');
+    try {
+      updateUser(await setAvatar(user.id, dataUri));
+      setMessage(done);
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+  async function changePhoto() {
+    setError('');
+    try {
+      const picked = await pickPhoto({ square: true });
+      if (picked) await saveAvatar(picked, 'Photo saved in the database.');
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
   // Puts the database back to the demo data (every change is lost), then logs out.
   function confirmReset() {
     confirmAction('Reset demo data?', 'All listings, offers and messages go back to the demo data. You will be logged out.', 'Reset', async () => {
@@ -60,7 +83,18 @@ export default function ProfileScreen() {
 
   return (
     <Screen>
-      <Title>{user.fullName}</Title>
+      <Row style={{ flexWrap: 'nowrap', gap: 16 }}>
+        <Avatar name={user.fullName} uri={user.avatar} size={72} />
+        <View style={{ flex: 1, gap: 4 }}>
+          <Title>{user.fullName}</Title>
+          <Row>
+            <Muted style={{ textDecorationLine: 'underline' }} onPress={changePhoto}>{user.avatar ? 'Change photo' : 'Add a photo'}</Muted>
+            {user.avatar ? (
+              <Muted style={{ textDecorationLine: 'underline' }} onPress={() => saveAvatar(null, 'Photo removed.')}>Remove</Muted>
+            ) : null}
+          </Row>
+        </View>
+      </Row>
       <KeyValue label="Account" value={capitalise(user.role)} />
       <KeyValue label="Email" value={user.email} />
       <KeyValue label="Phone" value={user.phone || '–'} />

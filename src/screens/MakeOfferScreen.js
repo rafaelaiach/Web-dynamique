@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import PrimaryButton from '../components/PrimaryButton';
 import TextField from '../components/TextField';
-import { ErrorText, Muted, P, Screen, Title } from '../components/ui';
+import { ErrorText, Muted, P, Screen, Section, Title } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { applyToRent, makeOffer } from '../services/OfferService';
 import { getPropertyById } from '../services/PropertyService';
@@ -67,7 +67,12 @@ export default function MakeOfferScreen({ route, navigation }) {
           placeholder="2027-01-15" keyboardType="numbers-and-punctuation" autoCorrect={false} />
       )}
       <TextField label={isSale ? 'Message (optional)' : 'Notes (optional)'} value={text} onChangeText={setText} multiline />
-      {isSale ? <Muted>You can make more than one offer. Only one offer per property can be accepted.</Muted> : null}
+      <Section title="What happens next">
+        <Muted>1. You send your {isSale ? 'offer' : 'application'}.</Muted>
+        <Muted>2. The seller or the agent accepts or rejects it. You see the answer in Activity.</Muted>
+        <Muted>3. If it is accepted, the property goes Under offer and the other {isSale ? 'offers' : 'applications'} are rejected.</Muted>
+        {isSale ? <Muted>You can make more than one offer. Only one offer per property can be accepted.</Muted> : null}
+      </Section>
       <ErrorText>{error}</ErrorText>
       <PrimaryButton title={isSale ? 'Send offer' : 'Send application'} onPress={submit} loading={saving} />
     </Screen>

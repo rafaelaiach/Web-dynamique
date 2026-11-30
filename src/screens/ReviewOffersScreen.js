@@ -6,13 +6,15 @@ import { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import EmptyState from '../components/EmptyState';
 import PrimaryButton from '../components/PrimaryButton';
+import StatusSteps from '../components/StatusSteps';
 import { confirmAction, ErrorText, Item, Muted, P, Row, Screen, Section, Title } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
+import { sendEmail, templates } from '../services/EmailService';
 import {
   acceptApplication, acceptOffer, cancelDeal, completeDeal, getDecisionsForProperty, rejectApplication, rejectOffer,
 } from '../services/OfferService';
 import { getPropertyById } from '../services/PropertyService';
-import { capitalise, formatPrice, statusLabel } from '../theme';
+import { capitalise, formatPrice } from '../theme';
 
 export default function ReviewOffersScreen({ route }) {
   const { id } = route.params;
@@ -59,8 +61,9 @@ export default function ReviewOffersScreen({ route }) {
   return (
     <Screen onRefresh={load}>
       <Title>{property.title}</Title>
+      <StatusSteps status={property.status} listingType={property.listing_type} />
       <Muted>
-        {formatPrice(property.price, property.listing_type)} · {statusLabel(property.status)} · {data.items.length} {noun}{data.items.length === 1 ? '' : 's'}, {pending} pending
+        {formatPrice(property.price, property.listing_type)} · {data.items.length} {noun}{data.items.length === 1 ? '' : 's'}, {pending} pending
       </Muted>
       {property.status === 'under_offer' ? (
         <Section title="Deal in progress">
@@ -81,6 +84,12 @@ export default function ReviewOffersScreen({ route }) {
             <Muted>{item.buyer_name} ({item.buyer_email}), {item.created_at.slice(0, 16)}</Muted>
             {isOffer && item.message ? <P>“{item.message}”</P> : null}
             {!isOffer && item.notes ? <P>Notes: {item.notes}</P> : null}
+            {item.status === 'accepted' || item.status === 'rejected' ? (
+              <Muted style={{ textDecorationLine: 'underline' }} onPress={() => run(() => {
+                const m = templates.decision(property, noun, item.status, item.buyer_name, user);
+                return sendEmail(item.buyer_email, m.subject, m.body);
+              })}>Email the buyer about this decision</Muted>
+            ) : null}
             {item.status === 'pending' && property.status === 'active' ? (
               <Row style={{ flexWrap: 'nowrap' }}>
                 <PrimaryButton title="Accept" style={{ flex: 1 }} disabled={busy} onPress={() => confirmAccept(item)} />

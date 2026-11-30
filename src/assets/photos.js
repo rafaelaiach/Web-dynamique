@@ -40,8 +40,15 @@ const PHOTOS = {
   ],
 };
 
+/** True when the value is a picture stored in the database (not one of the demo photo sets). */
+export function isOwnPhoto(key) {
+  return typeof key === 'string' && key.startsWith('data:image/');
+}
+
 /** All photos for a property (empty array if none). */
 export function propertyPhotos(key) {
+  // A photo taken from the phone is stored in the database itself, as a data URI.
+  if (isOwnPhoto(key)) return [{ uri: key, credit: null }];
   return PHOTOS[key] || [];
 }
 

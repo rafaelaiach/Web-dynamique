@@ -4,10 +4,11 @@
 
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { PHOTO_SETS, mainPhoto } from '../assets/photos';
+import { isOwnPhoto, PHOTO_SETS, mainPhoto } from '../assets/photos';
 import Chip from '../components/Chip';
 import PrimaryButton from '../components/PrimaryButton';
 import PropertyPhoto from '../components/PropertyPhoto';
+import StatusSteps from '../components/StatusSteps';
 import TextField from '../components/TextField';
 import { ErrorText, Muted, P, Row, Screen } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
@@ -15,6 +16,8 @@ import { isFieldLocked } from '../services/ListingLifecycle';
 import {
   createListing, getPropertyById, getSellers, setListingPhoto, updateListing, validateListing,
 } from '../services/PropertyService';
+import { pickPhoto } from '../services/PhotoPicker';
+import { describeArea, lookupPostcode } from '../services/PostcodeService';
 import { capitalise, formatPrice, PROPERTY_TYPES, statusLabel } from '../theme';
 
 const EMPTY = {
@@ -39,6 +42,8 @@ export default function EditListingScreen({ route, navigation }) {
   const [photo, setPhoto] = useState('placeholder');
   const [initialPhoto, setInitialPhoto] = useState('placeholder');
   const [sellers, setSellers] = useState([]);
+  const [area, setArea] = useState(''); // result of the postcode check
+  const [checking, setChecking] = useState(false);
   const [sellerId, setSellerId] = useState(null);
   const forSeller = !id && user.role === 'agent';
 
@@ -72,6 +77,35 @@ export default function EditListingScreen({ route, navigation }) {
     setErrors((e) => ({ ...e, [field]: undefined }));
   };
   const locked = (field) => isFieldLocked(status, field);
+
+  // Reads the postcodes.io API: confirms the postcode and fills in the city if it is empty.
+  async function checkPostcode() {
+    setChecking(true);
+    setArea('');
+    try {
+      const info = await lookupPostcode(values.postcode);
+      if (!info.found) {
+        setArea('This postcode was not found in the UK register.');
+      } else {
+        setArea(`${info.exact ? 'Postcode found' : `Area ${info.postcode} found`}: ${describeArea(info)}`);
+        if (info.exact) setValues((v) => ({ ...v, postcode: info.postcode, city: v.city.trim() ? v.city : info.district || v.city }));
+      }
+    } catch (e) {
+      setArea(e.message);
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  async function choosePhoto() {
+    setFormError('');
+    try {
+      const picked = await pickPhoto();
+      if (picked) setPhoto(picked);
+    } catch (e) {
+      setFormError(e.message);
+    }
+  }
 
   async function save() {
     setFormError('');
@@ -110,7 +144,9 @@ export default function EditListingScreen({ route, navigation }) {
 
   return (
     <Screen>
-      {id ? <Muted>Status: {statusLabel(status)}</Muted> : null}
+      {id ? <StatusSteps status={status} listingType={values.listing_type} /> : (
+        <Muted>Step 1: save the listing as a draft. Step 2: publish it (or an agent approves it). Step 3: receive offers.</Muted>
+      )}
       {status !== 'draft' && status !== 'active' ? (
         <Muted>This property is {statusLabel(status).toLowerCase()}. Price, type and location can no longer be changed.</Muted>
       ) : null}
@@ -164,6 +200,14 @@ export default function EditListingScreen({ route, navigation }) {
           autoCapitalize={f === 'postcode' ? 'characters' : 'words'} />
       )))}
 
+      {!locked('postcode') ? (
+        <View style={{ gap: 4 }}>
+          <PrimaryButton title="Check postcode online" variant="outline" onPress={checkPostcode} loading={checking}
+            disabled={!values.postcode.trim()} />
+          {area ? <Muted>{area}</Muted> : null}
+        </View>
+      ) : null}
+
       <Row style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}>
         <TextField label="Bedrooms" value={values.bedrooms} onChangeText={set('bedrooms')} error={errors.bedrooms}
           keyboardType="number-pad" style={{ flex: 1 }} />
@@ -172,8 +216,9 @@ export default function EditListingScreen({ route, navigation }) {
       </Row>
 
       <View style={{ gap: 4 }}>
-        <Muted>Photo (images are mocked: pick one of the demo photo sets)</Muted>
+        <Muted>Photo: choose one from your phone (it is saved in the database) or use a demo photo set</Muted>
         <Row>
+          <Chip label={isOwnPhoto(photo) ? 'My photo ✓' : 'From my phone'} selected={isOwnPhoto(photo)} onPress={choosePhoto} />
           <Chip label="No photo" selected={photo === 'placeholder'} onPress={() => setPhoto('placeholder')} />
           {PHOTO_SETS.map((k, i) => <Chip key={k} label={`Set ${i + 1}`} selected={photo === k} onPress={() => setPhoto(k)} />)}
         </Row>

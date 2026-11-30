@@ -25,6 +25,7 @@ export default function LoginScreen({ navigation }) {
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [dbInfo, setDbInfo] = useState(null);
   const [dbError, setDbError] = useState('');
 
@@ -57,7 +58,10 @@ export default function LoginScreen({ navigation }) {
         <TextField label="Email" value={email} onChangeText={setEmail} placeholder="name@example.com"
           keyboardType="email-address" autoCapitalize="none" autoCorrect={false} error={errors.email} />
         <TextField label="Password" value={password} onChangeText={setPassword} placeholder="Password"
-          secureTextEntry error={errors.password} onSubmitEditing={handleLogin} />
+          secureTextEntry={!showPassword} error={errors.password} onSubmitEditing={handleLogin} />
+        <Pressable onPress={() => setShowPassword((v) => !v)}>
+          <Muted style={{ textDecorationLine: 'underline' }}>{showPassword ? 'Hide password' : 'Show password'}</Muted>
+        </Pressable>
         <ErrorText>{formError}</ErrorText>
         <PrimaryButton title="Log in" onPress={handleLogin} loading={loading} />
         <Pressable onPress={() => navigation.navigate('Register')}>

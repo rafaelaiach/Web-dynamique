@@ -63,8 +63,8 @@ export function P({ children, style, onPress }) {
   return <Text style={[styles.p, onPress && styles.link, style]} onPress={onPress}>{children}</Text>;
 }
 
-export function Muted({ children, style }) {
-  return <Text style={[styles.muted, style]}>{children}</Text>;
+export function Muted({ children, style, onPress }) {
+  return <Text style={[styles.muted, style]} onPress={onPress}>{children}</Text>;
 }
 
 export function ErrorText({ children }) {

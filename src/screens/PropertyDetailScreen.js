@@ -2,22 +2,27 @@
 // buyer: favourite, make an offer / apply to rent, ask a question
 // seller (owner): edit, publish / unpublish, review offers, delete
 // agent: take on a property with no agent; if managing it: edit, change status, review offers, hand back
+// Also: lifecycle steps, full-screen photo viewer, area read from the postcode API, contact by email.
 
-import { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { propertyPhotos } from '../assets/photos';
+import Avatar from '../components/Avatar';
 import EmptyState from '../components/EmptyState';
 import PrimaryButton from '../components/PrimaryButton';
 import PropertyPhoto from '../components/PropertyPhoto';
+import StatusSteps from '../components/StatusSteps';
 import TextField from '../components/TextField';
 import { confirmAction, ErrorText, Item, KeyValue, Muted, P, Screen, Section, Title } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { agentChangeStatus, releaseProperty, takeOnProperty } from '../services/AgentService';
+import { sendEmail, templates } from '../services/EmailService';
 import { sendEnquiry } from '../services/EnquiryService';
 import { canDelete, changeStatus } from '../services/ListingLifecycle';
-import { deleteListing, getPropertyById, isFavourite, toggleFavourite } from '../services/PropertyService';
-import { capitalise, formatPrice, spacing, statusLabel } from '../theme';
+import { describeArea, lookupPostcode } from '../services/PostcodeService';
+import { deleteListing, getPropertyById, getPropertyContacts, isFavourite, toggleFavourite } from '../services/PropertyService';
+import { capitalise, colors, formatPrice, spacing, statusLabel } from '../theme';
 
 export default function PropertyDetailScreen({ route, navigation }) {
   const { id } = route.params;
@@ -28,13 +33,17 @@ export default function PropertyDetailScreen({ route, navigation }) {
   const [error, setError] = useState('');
   const [question, setQuestion] = useState('');
   const [questionSent, setQuestionSent] = useState(false);
-  const { width } = useWindowDimensions();
+  const [contacts, setContacts] = useState([]);
+  const [area, setArea] = useState('');
+  const [viewer, setViewer] = useState(null); // photo shown full screen
+  const { width, height } = useWindowDimensions();
 
   // Reload every time the screen comes back into view (e.g. after editing).
   const load = useCallback(async () => {
     try {
       const p = await getPropertyById(id);
       setProperty(p);
+      if (p) setContacts(await getPropertyContacts(id));
       if (p && user.role === 'buyer') setSaved(await isFavourite(user.id, id));
     } catch (e) {
       setError(e.message);
@@ -43,6 +52,17 @@ export default function PropertyDetailScreen({ route, navigation }) {
     }
   }, [id, user]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  // Area information from the postcodes.io API. Optional: nothing is shown if it fails (e.g. offline).
+  const postcode = property ? property.postcode : null;
+  useEffect(() => {
+    if (!postcode) return undefined;
+    let cancelled = false;
+    lookupPostcode(postcode)
+      .then((info) => { if (!cancelled && info.found) setArea(describeArea(info)); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [postcode]);
 
   async function run(action) {
     setError('');
@@ -77,23 +97,31 @@ export default function PropertyDetailScreen({ route, navigation }) {
   const done = p.status === 'sold' || p.status === 'rented';
   const noun = isSale ? 'offers' : 'applications';
   const photos = propertyPhotos(p.image);
+  const credits = [...new Set(photos.map((ph) => ph.credit).filter(Boolean))];
 
   return (
     <Screen style={{ paddingTop: 0, paddingHorizontal: 0 }}>
       {/* Swipe left/right to see more photos */}
       <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false}>
         {(photos.length ? photos : [null]).map((photo, i) => (
-          <PropertyPhoto key={i} photo={photo} style={[styles.image, { width }]} />
+          <Pressable key={i} onPress={() => photo && setViewer(photo)} accessibilityLabel="Open the photo full screen">
+            <PropertyPhoto photo={photo} style={[styles.image, { width }]} />
+          </Pressable>
         ))}
       </ScrollView>
 
       <Screen.Body>
         {photos.length ? (
-          <Muted>{photos.length} photos, swipe for more. Photos: {[...new Set(photos.map((ph) => ph.credit))].join(', ')} / Unsplash</Muted>
+          <Muted>
+            {photos.length > 1 ? `${photos.length} photos, swipe for more. ` : ''}Tap a photo to enlarge it.
+            {credits.length ? ` Photos: ${credits.join(', ')} / Unsplash` : ' Photo saved in the database.'}
+          </Muted>
         ) : null}
         <Title>{p.title}</Title>
-        <P>{formatPrice(p.price, p.listing_type)} · {statusLabel(p.status)}</P>
+        <P>{formatPrice(p.price, p.listing_type)}</P>
+        <StatusSteps status={p.status} listingType={p.listing_type} />
         <Muted>{p.address_line}, {p.city} {p.postcode}</Muted>
+        {area ? <Muted>Area: {area}</Muted> : null}
         <P>{p.description}</P>
 
         <Section title="Details">
@@ -101,8 +129,25 @@ export default function PropertyDetailScreen({ route, navigation }) {
           <KeyValue label="Property" value={capitalise(p.property_type)} />
           <KeyValue label="Bedrooms" value={p.bedrooms} />
           <KeyValue label="Bathrooms" value={p.bathrooms} />
-          <KeyValue label="Seller" value={p.seller_name} />
-          <KeyValue label="Agent" value={p.agent_name || '–'} />
+        </Section>
+
+        <Section title="Contacts">
+          {contacts.map((c) => (
+            <View key={c.id} style={styles.contact}>
+              <Avatar name={c.full_name} uri={c.avatar} size={44} />
+              <View style={{ flex: 1 }}>
+                <P>{c.full_name}</P>
+                <Muted>{capitalise(c.role)}{c.phone ? ` · ${c.phone}` : ''}</Muted>
+              </View>
+              {c.id !== user.id ? (
+                <Muted style={styles.link} onPress={() => run(() => {
+                  const m = templates.enquiry(p, user);
+                  return sendEmail(c.email, m.subject, m.body);
+                })}>Email</Muted>
+              ) : null}
+            </View>
+          ))}
+          {!p.agent_id ? <Muted>No agent manages this property yet.</Muted> : null}
         </Section>
 
         {isBuyer ? (
@@ -144,7 +189,6 @@ export default function PropertyDetailScreen({ route, navigation }) {
 
         {isAgentUser && !p.agent_id ? (
           <Section title="Agent">
-            <Muted>No agent manages this property yet.</Muted>
             <PrimaryButton title="Manage this property" onPress={() => run(() => takeOnProperty(id, user))} />
           </Section>
         ) : null}
@@ -182,10 +226,21 @@ export default function PropertyDetailScreen({ route, navigation }) {
           ))}
         </Section>
       </Screen.Body>
+
+      {/* Full-screen photo: tap anywhere to close */}
+      <Modal visible={!!viewer} transparent animationType="fade" onRequestClose={() => setViewer(null)}>
+        <Pressable style={styles.viewer} onPress={() => setViewer(null)} accessibilityLabel="Close the photo">
+          {viewer ? <PropertyPhoto photo={viewer} style={{ width, height: height * 0.6 }} contain /> : null}
+          <Muted style={{ color: colors.background }}>Tap to close</Muted>
+        </Pressable>
+      </Modal>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   image: { height: 240, marginBottom: spacing.xs },
+  contact: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xs },
+  link: { textDecorationLine: 'underline', fontSize: 15, color: colors.text },
+  viewer: { flex: 1, backgroundColor: colors.text, alignItems: 'center', justifyContent: 'center', gap: spacing.md },
 });

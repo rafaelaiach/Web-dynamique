@@ -311,4 +311,45 @@ const tsId = await Prop.createListing(tempSeller, form);
 await Life.changeStatus(tsId, 'active', tempSeller.id);
 await Auth.deleteAccount(tempSeller.id, 'secret1');
 assert.equal(await Prop.getPropertyById(tsId), null); ok('Delete seller account: their listings and history removed');
+
+// ---------------- Extensions: API, e-mail, images in the database ----------------
+const Post = await import(R + 'services/PostcodeService.js');
+const Mail = await import(R + 'services/EmailService.js');
+const { opened } = await import('./fake-react-native.mjs');
+const Photos = await import(R + 'assets/photos.js');
+
+// Fake postcodes.io: knows one full postcode and one outcode.
+const calls = [];
+const fakeFetch = async (url) => {
+  calls.push(url);
+  if (url.endsWith('/postcodes/M1%203HZ')) return { ok: true, status: 200, json: async () => ({ result: { postcode: 'M1 3HZ', admin_district: 'Manchester', region: 'North West', country: 'England', latitude: 53.47, longitude: -2.23 } }) };
+  if (url.endsWith('/outcodes/LS1')) return { ok: true, status: 200, json: async () => ({ result: { admin_district: ['Leeds, City of'], country: ['England'], latitude: 53.79, longitude: -1.54 } }) };
+  return { ok: false, status: 404, json: async () => ({}) };
+};
+let pc = await Post.lookupPostcode(' m1 3hz ', fakeFetch);
+assert.equal(pc.exact, true); assert.equal(pc.district, 'Manchester'); assert.equal(Post.describeArea(pc), 'Manchester, North West, England'); ok('API: full postcode found');
+pc = await Post.lookupPostcode('LS1 9ZZ', fakeFetch);
+assert.equal(pc.found, true); assert.equal(pc.exact, false); assert.equal(Post.describeArea(pc), 'Leeds, England'); ok('API: unknown postcode falls back to its area');
+assert.equal((await Post.lookupPostcode('ZZ9 9ZZ', fakeFetch)).found, false); ok('API: unknown area reported as not found');
+await assert.rejects(Post.lookupPostcode('M1 3HZ', async () => { throw new TypeError('Network request failed'); }), /No internet/);
+await assert.rejects(Post.lookupPostcode('M1 3HZ', async () => ({ ok: false, status: 500 })), /answered 500/); ok('API: offline and server errors give a clear message');
+
+const mail = Mail.templates.decision({ title: 'Elm Road' }, 'offer', 'accepted', 'Amira Khan', { fullName: 'Rob Ahmed' });
+await Mail.sendEmail('buyer@cityestate.com', mail.subject, mail.body);
+assert.match(opened.at(-1), /^mailto:buyer%40cityestate\.com\?subject=City%20Estate%3A%20your%20offer%20for%20Elm%20Road&body=Hello%20Amira/);
+await assert.rejects(Mail.sendEmail('', 'a', 'b'), /No email address/); ok('E-mail: opens the mail app with recipient, subject and message');
+
+const PIC = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+const me = await Auth.login('seller@cityestate.com', 'password123');
+assert.equal(me.avatar, null);
+assert.equal((await Auth.setAvatar(me.id, PIC)).avatar, PIC);
+assert.equal((await Auth.login('seller@cityestate.com', 'password123')).avatar, PIC);
+await assert.rejects(Auth.setAvatar(me.id, 'file:///photo.jpg'), /not an image/);
+const contacts = await Prop.getPropertyContacts(jackson.id);
+assert.equal(contacts[0].role, 'seller'); assert.equal(contacts[0].avatar, PIC); assert.equal(contacts.length, 2);
+assert.equal((await Auth.setAvatar(me.id, null)).avatar, null); ok('Profile photo saved in the database, shown to others, removable');
+const picId = await Prop.createListing(me, { ...form, photo: PIC });
+assert.equal((await Prop.getPropertyById(picId)).image, PIC);
+assert.deepEqual(Photos.propertyPhotos(PIC), [{ uri: PIC, credit: null }]); assert.equal(Photos.propertyPhotos('house1').length, 3); ok('Listing photo from the phone saved in the database');
+await assert.rejects(Prop.setListingPhoto(me, picId, 'x'.repeat(3_000_001)), /too large/); ok('Oversized photo refused');
 console.log(`\nAll ${n} checks passed.`);

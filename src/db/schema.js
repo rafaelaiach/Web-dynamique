@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT    NOT NULL,
   role          TEXT    NOT NULL CHECK (role IN ('buyer','seller','agent')),
   phone         TEXT,
+  avatar        TEXT,   -- profile photo, stored in the database as a data URI (base64)
   created_at    TEXT    NOT NULL DEFAULT (datetime('now'))
 );
 

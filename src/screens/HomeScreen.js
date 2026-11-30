@@ -2,7 +2,7 @@
 // filtered by sale vs rent, location, property type and price range, and sorted.
 
 import { useCallback, useState } from 'react';
-import { Pressable } from 'react-native';
+import { Pressable, Switch, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import Chip from '../components/Chip';
 import EmptyState from '../components/EmptyState';
@@ -10,7 +10,7 @@ import PropertyCard from '../components/PropertyCard';
 import TextField from '../components/TextField';
 import { ErrorText, Muted, P, Row, Screen } from '../components/ui';
 import { searchProperties, SORT_OPTIONS } from '../services/PropertyService';
-import { capitalise, PROPERTY_TYPES } from '../theme';
+import { capitalise, colors, PROPERTY_TYPES } from '../theme';
 
 const LISTING_TYPES = [
   { value: null, label: 'All' },
@@ -26,6 +26,8 @@ export default function HomeScreen({ navigation }) {
   const [maxPrice, setMaxPrice] = useState('');
   const [sort, setSort] = useState('newest');
   const [showMore, setShowMore] = useState(false);
+  const [view, setView] = useState('list'); // 'list' = small photo rows, 'cards' = large photos
+  const [availableOnly, setAvailableOnly] = useState(false);
   const [properties, setProperties] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -44,6 +46,9 @@ export default function HomeScreen({ navigation }) {
 
   // Reload whenever a filter changes or the screen comes back into view.
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  // "Available only" hides the properties that are already under offer.
+  const shown = availableOnly ? properties.filter((p) => p.status === 'active') : properties;
 
   const onlyDigits = (setter) => (text) => setter(text.replace(/[^0-9]/g, ''));
 
@@ -76,12 +81,24 @@ export default function HomeScreen({ navigation }) {
         </>
       ) : null}
 
-      <Muted>{loading ? 'Loading…' : `${properties.length} ${properties.length === 1 ? 'property' : 'properties'}`}</Muted>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Row>
+          <Chip label="List" selected={view === 'list'} onPress={() => setView('list')} />
+          <Chip label="Large photos" selected={view === 'cards'} onPress={() => setView('cards')} />
+        </Row>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Muted>Available only</Muted>
+          <Switch value={availableOnly} onValueChange={setAvailableOnly}
+            trackColor={{ false: colors.faint, true: colors.text }} thumbColor={colors.background} ios_backgroundColor={colors.faint} />
+        </View>
+      </Row>
+
+      <Muted>{loading ? 'Loading…' : `${shown.length} ${shown.length === 1 ? 'property' : 'properties'}`}</Muted>
       <ErrorText>{error ? `Could not load properties: ${error}` : ''}</ErrorText>
-      {properties.map((p) => (
-        <PropertyCard key={p.id} property={p} onPress={() => navigation.navigate('PropertyDetail', { id: p.id })} />
+      {shown.map((p) => (
+        <PropertyCard key={p.id} property={p} large={view === 'cards'} onPress={() => navigation.navigate('PropertyDetail', { id: p.id })} />
       ))}
-      {!loading && !properties.length ? <EmptyState title="No properties match." message="Try another city or remove a filter." /> : null}
+      {!loading && !shown.length ? <EmptyState title="No properties match." message="Try another city or remove a filter." /> : null}
     </Screen>
   );
 }
