@@ -39,8 +39,12 @@ The login screen has buttons that fill these in.
 | **Images from the database** | Profile photo. Listing photo "From my phone" | Picture stored as text (data URI) in `users.avatar` and `property_images.uri` |
 | **Scheduling of viewings** | Property page: "Book a viewing". Activity and Inbox | `services/ViewingService.js` |
 
-Other additions: favourites, questions and answers, agent "To do" list, draft review with a reason, sort,
-"Large photos" view, full-screen photo viewer, lifecycle steps on every property, "Reset demo data".
+Additional features that are not in the specification:
+
+- For the seller: a "Waiting for you" list of offers to decide, "Deal fell through" (cancels an accepted deal and reopens the listing).
+- For the agent: a "To do" list that opens the right tab, listing a property on behalf of a seller, taking on or handing back a property, a reason when a draft is sent back.
+- For the buyer: withdrawing an offer or application, cancelling a viewing, sort by price, "Large photos" view, "Available only" switch.
+- For everyone: the four lifecycle steps shown on every property, full-screen photos, a contacts block with profile photos, editing the profile, changing the password, deleting the account, "Reset demo data", clear messages when offline.
 
 The list of references is in `REFERENCES.md`.
 
