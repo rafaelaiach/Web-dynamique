@@ -17,6 +17,10 @@ async function openAndPrepare() {
   // Databases created before the profile photo existed: add the column.
   const columns = await db.getAllAsync('PRAGMA table_info(users)');
   if (!columns.some((c) => c.name === 'avatar')) await db.execAsync('ALTER TABLE users ADD COLUMN avatar TEXT;');
+  // Demo databases created before the demo accounts were renamed: rename them, so that
+  // logging in with the last name works without "Reset demo data".
+  await db.runAsync("UPDATE users SET full_name = 'Amira Aiach' WHERE email = 'buyer@cityestate.com' AND full_name = 'Amira Khan'");
+  await db.runAsync("UPDATE users SET full_name = 'Rob Beurlet' WHERE email = 'seller@cityestate.com' AND full_name = 'Rob Ahmed'");
   await seedDatabase(db);
   return db;
 }

@@ -16,10 +16,17 @@ export async function hashPassword(email, password) {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Returns an object of field -> error message. Empty object means the form is valid. */
+/** The last word of a full name: "Amira Aiach" -> "aiach". */
+export function lastName(fullName) {
+  const words = (fullName || '').trim().split(/\s+/);
+  return words[words.length - 1].toLowerCase();
+}
+
+/** `email` is what the user typed: an email address or a last name. */
 export function validateLogin({ email, password }) {
   const errors = {};
-  if (!email || !email.trim()) errors.email = 'Enter your email address.';
-  else if (!EMAIL_RE.test(email.trim())) errors.email = 'Enter a valid email address, like name@example.com.';
+  if (!email || !email.trim()) errors.email = 'Enter your email address or your last name.';
+  else if (email.includes('@') && !EMAIL_RE.test(email.trim())) errors.email = 'Enter a valid email address, like name@example.com.';
   if (!password) errors.password = 'Enter your password.';
   return errors;
 }
@@ -37,13 +44,31 @@ function toUser(row) {
   return { id: row.id, fullName: row.full_name, email: row.email, role: row.role, phone: row.phone, avatar: row.avatar || null };
 }
 
-export async function login(email, password) {
+/**
+ * Logs in with an email address OR a last name, and the password.
+ * Several people can share a last name: the password then decides which account it is.
+ */
+export async function login(identifier, password) {
+  const id = (identifier || '').trim();
   const db = await getDb();
-  const row = await db.getFirstAsync('SELECT * FROM users WHERE email = ?', email.trim());
-  if (!row) throw new Error('No account uses this email address.');
-  const hash = await hashPassword(email, password);
-  if (hash !== row.password_hash) throw new Error('Wrong password. Try again.');
-  return toUser(row);
+
+  if (id.includes('@')) {
+    const row = await db.getFirstAsync('SELECT * FROM users WHERE lower(email) = lower(?)', id);
+    if (!row) throw new Error('No account uses this email address.');
+    if ((await hashPassword(row.email, password)) !== row.password_hash) throw new Error('Wrong password. Try again.');
+    return toUser(row);
+  }
+
+  const all = await db.getAllAsync('SELECT * FROM users');
+  const sameName = all.filter((u) => lastName(u.full_name) === id.toLowerCase());
+  if (!sameName.length) throw new Error('No account has this last name. Try your email address.');
+  const matches = [];
+  for (const row of sameName) {
+    if ((await hashPassword(row.email, password)) === row.password_hash) matches.push(row);
+  }
+  if (!matches.length) throw new Error('Wrong password. Try again.');
+  if (matches.length > 1) throw new Error('Several accounts have this last name and password. Log in with your email address.');
+  return toUser(matches[0]);
 }
 
 export async function register({ fullName, email, password, role, phone }) {

@@ -1,4 +1,4 @@
-// Week 2 requirement: first user input (email + password), checked against the database.
+// Home window: the user logs in with their email OR last name and password, checked against the database.
 
 import { useEffect, useState } from 'react';
 import { Pressable, Text } from 'react-native';
@@ -55,8 +55,8 @@ export default function LoginScreen({ navigation }) {
         <Text style={[ui.title, { fontSize: 28 }]}>City Estate</Text>
         <Muted>Buy, sell and rent property.</Muted>
 
-        <TextField label="Email" value={email} onChangeText={setEmail} placeholder="name@example.com"
-          keyboardType="email-address" autoCapitalize="none" autoCorrect={false} error={errors.email} />
+        <TextField label="Email or last name" value={email} onChangeText={setEmail} placeholder="name@example.com or Aiach"
+          autoCapitalize="none" autoCorrect={false} error={errors.email} />
         <TextField label="Password" value={password} onChangeText={setPassword} placeholder="Password"
           secureTextEntry={!showPassword} error={errors.password} onSubmitEditing={handleLogin} />
         <Pressable onPress={() => setShowPassword((v) => !v)}>
@@ -69,7 +69,7 @@ export default function LoginScreen({ navigation }) {
         </Pressable>
 
         <Section title="Demo accounts">
-          <Muted>Password: {DEMO_PASSWORD}</Muted>
+          <Muted>Password: {DEMO_PASSWORD}. You can also type a last name: Aiach (buyer), Beurlet (seller), Patel (agent).</Muted>
           <Row>
             {DEMO_ACCOUNTS.map((a) => (
               <Chip key={a.role} label={a.role} selected={email === a.email}

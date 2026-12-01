@@ -15,7 +15,7 @@ await (await import(R + 'db/seed.js')).seedDatabase(db);
 assert.equal((await getDatabaseInfo()).users, 4); ok('Seed does not run twice');
 
 assert.deepEqual(Object.keys(Auth.validateLogin({ email: '', password: '' })).sort(), ['email', 'password']); ok('Empty login shows both errors');
-assert.ok(Auth.validateLogin({ email: 'bad', password: 'x' }).email); ok('Bad email format rejected');
+assert.ok(Auth.validateLogin({ email: 'bad@mail', password: 'x' }).email); ok('Bad email format rejected');
 const reg = Auth.validateRegister({ fullName: 'A', email: 'a@b.co', password: '123', confirmPassword: '124', role: 'x' });
 assert.deepEqual(Object.keys(reg).sort(), ['confirmPassword', 'fullName', 'password', 'role']); ok('Register validation: name, short password, mismatch, role');
 
@@ -23,6 +23,17 @@ for (const role of ['buyer', 'seller', 'agent']) { const u = await Auth.login(`$
 ok('Demo buyer / seller / agent can log in');
 await assert.rejects(Auth.login('buyer@cityestate.com', 'nope'), /Wrong password/); ok('Wrong password refused');
 await assert.rejects(Auth.login('ghost@x.com', 'password123'), /No account/); ok('Unknown email refused');
+assert.equal((await Auth.login('aiach', 'password123')).role, 'buyer');
+assert.equal((await Auth.login('  BEURLET ', 'password123')).role, 'seller');
+assert.equal((await Auth.login('Patel', 'password123')).role, 'agent');
+assert.equal((await Auth.login('BUYER@cityestate.com', 'password123')).role, 'buyer'); ok('Login with last name (any case) or email');
+await assert.rejects(Auth.login('aiach', 'nope'), /Wrong password/);
+await assert.rejects(Auth.login('nobody', 'password123'), /No account has this last name/);
+assert.deepEqual(Auth.validateLogin({ email: 'aiach', password: 'x' }), {});
+assert.ok(Auth.validateLogin({ email: 'bad@', password: 'x' }).email); ok('Last-name login: wrong password, unknown name, validation');
+const twin = await Auth.register({ fullName: 'Sara Aiach', email: 'sara@test.com', password: 'other1', role: 'buyer' });
+assert.equal((await Auth.login('aiach', 'other1')).id, twin.id);
+assert.equal((await Auth.login('aiach', 'password123')).email, 'buyer@cityestate.com'); ok('Two people named Aiach: the password picks the account');
 const row = await db.getFirstAsync("SELECT password_hash FROM users WHERE email='buyer@cityestate.com'");
 assert.notEqual(row.password_hash, 'password123'); assert.equal(row.password_hash.length, 64); ok('Passwords stored as SHA-256 hash');
 const nu = await Auth.register({ fullName: 'New Person', email: 'New@Test.com', password: 'secret1', role: 'seller' });
@@ -256,7 +267,7 @@ const u = { buyer: await Auth.login('buyer@cityestate.com', 'password123'), sell
 
 // Agent creates a listing for a seller, with a photo
 const sellers = await Prop.getSellers();
-assert.deepEqual(sellers.map((x) => x.full_name), ['Lena Moore', 'Rob Ahmed']); ok('Agent can pick the seller');
+assert.deepEqual(sellers.map((x) => x.full_name), ['Lena Moore', 'Rob Beurlet']); ok('Agent can pick the seller');
 await assert.rejects(Prop.createListing(u.agent, form), /fix the highlighted/);
 const agentListing = await Prop.createListing(u.agent, { ...form, seller_id: u.lena.id, photo: 'flat1' });
 let al = await Prop.getPropertyById(agentListing);
@@ -334,7 +345,7 @@ assert.equal((await Post.lookupPostcode('ZZ9 9ZZ', fakeFetch)).found, false); ok
 await assert.rejects(Post.lookupPostcode('M1 3HZ', async () => { throw new TypeError('Network request failed'); }), /No internet/);
 await assert.rejects(Post.lookupPostcode('M1 3HZ', async () => ({ ok: false, status: 500 })), /answered 500/); ok('API: offline and server errors give a clear message');
 
-const mail = Mail.templates.decision({ title: 'Elm Road' }, 'offer', 'accepted', 'Amira Khan', { fullName: 'Rob Ahmed' });
+const mail = Mail.templates.decision({ title: 'Elm Road' }, 'offer', 'accepted', 'Amira Khan', { fullName: 'Rob Beurlet' });
 await Mail.sendEmail('buyer@cityestate.com', mail.subject, mail.body);
 assert.match(opened.at(-1), /^mailto:yazert243%40gmail\.com\?subject=City%20Estate%3A%20your%20offer%20for%20Elm%20Road&body=Hello%20Amira/);
 assert.match(decodeURIComponent(opened.at(-1)), /written for buyer@cityestate\.com/);

@@ -7,8 +7,8 @@ import { hashPassword } from '../services/AuthService';
 export const DEMO_PASSWORD = 'password123';
 
 const USERS = [
-  { name: 'Amira Khan', email: 'buyer@cityestate.com', role: 'buyer', phone: '07700 900111' },
-  { name: 'Rob Ahmed', email: 'seller@cityestate.com', role: 'seller', phone: '07700 900222' },
+  { name: 'Amira Aiach', email: 'buyer@cityestate.com', role: 'buyer', phone: '07700 900111' },
+  { name: 'Rob Beurlet', email: 'seller@cityestate.com', role: 'seller', phone: '07700 900222' },
   { name: 'Jaya Patel', email: 'agent@cityestate.com', role: 'agent', phone: '07700 900333' },
   { name: 'Lena Moore', email: 'lena@cityestate.com', role: 'seller', phone: '07700 900444' },
 ];

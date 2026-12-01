@@ -14,11 +14,15 @@ The first launch creates the database `cityestate.db` on the device and fills it
 
 ### Demo accounts (password `password123`)
 
-| Role   | Email                   |
-|--------|-------------------------|
-| Buyer  | buyer@cityestate.com    |
-| Seller | seller@cityestate.com   |
-| Agent  | agent@cityestate.com    |
+Log in with the email **or** the last name.
+
+| Role   | Name         | Email                   | Last name |
+|--------|--------------|-------------------------|-----------|
+| Buyer  | Amira Aiach  | buyer@cityestate.com    | `aiach`   |
+| Seller | Rob Beurlet  | seller@cityestate.com   | `beurlet` |
+| Agent  | Jaya Patel   | agent@cityestate.com    | `patel`   |
+
+If two people share a last name, the password decides which account opens.
 
 The login screen has buttons that fill these in.
 
@@ -72,7 +76,7 @@ The list of references is in `REFERENCES.md`.
 | favourites | Save | Activity | – | Remove |
 
 **Runs without errors**: every screen shows a message instead of crashing if something fails or a property was deleted.
-Checked with `npx expo lint`, `npx expo export` (Android and iOS), the 98 automatic checks of `npm test`, and a click-through
+Checked with `npx expo lint`, `npx expo export` (Android and iOS), the 101 automatic checks of `npm test`, and a click-through
 of all three accounts.
 
 ## Week 4 checklist
@@ -130,7 +134,7 @@ src/
   screens/             one file per screen
   services/            Auth, Property, Stats, ListingLifecycle, Offer, Enquiry, Agent, Viewing (all SQL lives here)
   theme.js             black / white colours, spacing, font sizes, price formatting
-tests/                 npm test: 98 checks against a real SQLite database
+tests/                 npm test: 101 checks against a real SQLite database
 ```
 
 ## Database rules (enforced by SQLite itself)
