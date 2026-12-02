@@ -22,7 +22,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test": "node --no-warnings --import ./tests/register.mjs tests/services.test.mjs"
+    "test": "node --no-warnings --import ./tests/register.mjs tests/services.test.mjs",
+    "export-sql": "node --no-warnings --import ./tests/register.mjs scripts/export-sql.mjs"
   },
   "private": true,
   "devDependencies": {
