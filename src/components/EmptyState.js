@@ -1,3 +1,5 @@
+// EmptyState: the message shown when a list has nothing in it.
+
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, font, spacing } from '../theme';
 

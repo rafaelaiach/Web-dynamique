@@ -1,3 +1,5 @@
+// PropertyCard: one property in a list (compact row, or large photo for Browse).
+
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { mainPhoto } from '../assets/photos';
 import { capitalise, colors, font, formatPrice, spacing, statusLabel } from '../theme';

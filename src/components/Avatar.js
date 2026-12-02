@@ -1,3 +1,5 @@
+// Avatar: round profile photo read from the database, or the person's initials.
+
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../theme';
 

@@ -1,3 +1,5 @@
+// PrimaryButton: the app's only button style (black, or white with a black border).
+
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
 import { colors, font, spacing } from '../theme';
 

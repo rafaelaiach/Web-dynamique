@@ -1,3 +1,5 @@
+// StatusSteps: the listing lifecycle (Draft, Active, Under offer, Sold/Rented) as four steps.
+
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, font, spacing } from '../theme';
 

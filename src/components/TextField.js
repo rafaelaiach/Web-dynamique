@@ -1,3 +1,5 @@
+// TextField: a labelled text input with its error message underneath.
+
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors, font, spacing } from '../theme';
 

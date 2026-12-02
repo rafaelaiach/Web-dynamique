@@ -1,3 +1,5 @@
+// NoImage: the frame shown when a property has no photo or the photo cannot load.
+
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, font } from '../theme';
 

@@ -1,3 +1,6 @@
+// Entry point: opens the SQLite database (creating it with the demo data the first time),
+// then shows the navigation. While the database opens, a loading screen is shown.
+
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';

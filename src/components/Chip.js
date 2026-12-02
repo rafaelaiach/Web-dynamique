@@ -1,3 +1,5 @@
+// Chip: a small toggle button used for filters and choices (selected = black).
+
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { colors, font, spacing } from '../theme';
 

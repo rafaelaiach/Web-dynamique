@@ -1,3 +1,5 @@
+// PropertyPhoto: shows a property photo from the web, the app or the database.
+
 import { useState } from 'react';
 import { Image } from 'react-native';
 import NoImage from './NoImage';
