@@ -2,10 +2,11 @@
 // then shows the navigation. While the database opens, a loading screen with the logo is shown.
 
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import Wordmark from './src/components/Wordmark';
 import { AuthProvider } from './src/context/AuthContext';
 import { getDb } from './src/db/database';
 import RootNavigator from './src/navigation/RootNavigator';
@@ -25,8 +26,7 @@ export default function App() {
   if (!dbReady) {
     return (
       <View style={styles.center}>
-        <Image source={require('./assets/logo.png')} style={styles.logo} accessibilityLabel="City Estate logo" />
-        <Text style={styles.name}>City Estate</Text>
+        <Wordmark logoSize={120} tagline={false} />
         {dbError ? (
           <Text style={styles.error}>Could not open the database: {dbError}</Text>
         ) : (
@@ -53,8 +53,6 @@ export default function App() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24, backgroundColor: colors.background },
-  logo: { width: 120, height: 120 },
-  name: { fontSize: 28, color: colors.text, marginBottom: 12 },
   text: { color: colors.muted },
   error: { color: colors.text, textAlign: 'center' },
 });

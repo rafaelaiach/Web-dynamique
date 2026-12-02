@@ -1,11 +1,12 @@
 // Home window: the user logs in with their email OR last name and password, checked against the database.
 
 import { useEffect, useState } from 'react';
-import { Pressable, Text } from 'react-native';
+import { Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Chip from '../components/Chip';
 import PrimaryButton from '../components/PrimaryButton';
 import TextField from '../components/TextField';
+import Wordmark from '../components/Wordmark';
 import { ErrorText, Muted, P, Row, Screen, Section, styles as ui } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { getDatabaseInfo } from '../db/database';
@@ -51,9 +52,8 @@ export default function LoginScreen({ navigation }) {
 
   return (
     <SafeAreaView style={ui.flex}>
-      <Screen style={{ paddingTop: 48 }}>
-        <Text style={[ui.title, { fontSize: 28 }]}>City Estate</Text>
-        <Muted>Buy, sell and rent property.</Muted>
+      <Screen style={{ paddingTop: 40 }}>
+        <Wordmark />
 
         <TextField label="Email or last name" value={email} onChangeText={setEmail} placeholder="name@example.com or Aiach"
           autoCapitalize="none" autoCorrect={false} error={errors.email} />
