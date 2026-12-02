@@ -28,6 +28,7 @@ const EMPTY = {
 const LABELS = {
   price: 'Price', listing_type: 'Type', property_type: 'Property type',
   address_line: 'Address', city: 'City', postcode: 'Postcode',
+  title: 'Title', bedrooms: 'Bedrooms', bathrooms: 'Bathrooms', seller_id: 'Seller',
 };
 
 export default function EditListingScreen({ route, navigation }) {
@@ -109,20 +110,38 @@ export default function EditListingScreen({ route, navigation }) {
 
   async function save() {
     setFormError('');
-    const e = validateListing(values);
+    let toSave = values;
+    // City left empty but a postcode typed: fill the city from the postcode API before checking.
+    if (!values.city.trim() && values.postcode.trim() && !locked('city')) {
+      try {
+        const info = await lookupPostcode(values.postcode);
+        if (info.found && info.district) {
+          toSave = { ...values, city: info.district, postcode: info.exact ? info.postcode : values.postcode };
+          setValues(toSave);
+          setArea(`${info.exact ? 'Postcode found' : `Area ${info.postcode} found`}: ${describeArea(info)}`);
+        }
+      } catch {
+        // Offline: the city must then be typed by hand (the check below says so).
+      }
+    }
+    const e = validateListing(toSave);
     setErrors(e);
-    if (Object.keys(e).length) { setFormError('Please fix the fields marked below.'); return; }
+    if (Object.keys(e).length) {
+      // Say which fields, so the message is useful even when they are off screen.
+      const names = Object.keys(e).map((k) => LABELS[k] || k.replace('_', ' ')).join(', ');
+      setFormError(`Not saved yet. Please fix: ${names}.`);
+      return;
+    }
     setSaving(true);
     try {
       if (id) {
         // Only send fields that can still be changed at this status.
-        const editable = Object.fromEntries(Object.entries(values).filter(([k]) => !locked(k)));
-        await updateListing(user, id, editable);
+        await updateListing(user, id, Object.fromEntries(Object.entries(toSave).filter(([k]) => !locked(k))));
         if (photo !== initialPhoto) await setListingPhoto(user, id, photo);
         navigation.goBack();
       } else {
         if (forSeller && !sellerId) { setErrors({ seller_id: 'Choose the seller' }); throw new Error('Choose the seller this listing is for.'); }
-        const newId = await createListing(user, { ...values, photo, seller_id: sellerId });
+        const newId = await createListing(user, { ...toSave, photo, seller_id: sellerId });
         navigation.replace('PropertyDetail', { id: newId });
       }
     } catch (err) {
@@ -224,6 +243,8 @@ export default function EditListingScreen({ route, navigation }) {
         </Row>
         <PropertyPhoto photo={mainPhoto(photo)} style={{ width: 160, height: 110 }} />
       </View>
+      {/* The error is repeated next to the button, where the user is looking. */}
+      <ErrorText>{formError}</ErrorText>
       <PrimaryButton title={id ? 'Save changes' : 'Save as draft'} onPress={save} loading={saving} />
       <PrimaryButton title="Cancel" variant="outline" onPress={() => navigation.goBack()} />
     </Screen>
