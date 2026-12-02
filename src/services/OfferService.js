@@ -153,3 +153,27 @@ export async function getBuyerActivity(buyerId) {
   ]);
   return { offers, applications };
 }
+
+/**
+ * Inbox: every offer and rental application received on the properties the user owns (seller)
+ * or manages (agent), with the property and the buyer. Pending ones first, newest first.
+ */
+export async function getOffersForStaff(user) {
+  const db = await getDb();
+  return db.getAllAsync(
+    `SELECT * FROM (
+       SELECT 'offer' AS kind, o.id, o.property_id, o.amount, NULL AS move_in_date, o.message AS text,
+              o.status, o.created_at, p.title, p.status AS property_status, p.listing_type,
+              u.full_name AS buyer_name, u.email AS buyer_email
+       FROM offers o JOIN properties p ON p.id = o.property_id JOIN users u ON u.id = o.buyer_id
+       WHERE p.seller_id = ? OR p.agent_id = ?
+       UNION ALL
+       SELECT 'application' AS kind, a.id, a.property_id, NULL AS amount, a.move_in_date, a.notes AS text,
+              a.status, a.created_at, p.title, p.status AS property_status, p.listing_type,
+              u.full_name AS buyer_name, u.email AS buyer_email
+       FROM rental_applications a JOIN properties p ON p.id = a.property_id JOIN users u ON u.id = a.buyer_id
+       WHERE p.seller_id = ? OR p.agent_id = ?
+     )
+     ORDER BY status = 'pending' DESC, created_at DESC, id DESC`,
+    user.id, user.id, user.id, user.id);
+}

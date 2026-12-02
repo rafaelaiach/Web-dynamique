@@ -61,7 +61,7 @@ The list of references is in `REFERENCES.md`.
 - **Properties**: every property, filters and search; take on / hand back a property; **+ New listing for a seller**
 - Edit managed properties (and their photo), change their status, accept / reject offers and applications, mark Sold / Rented
 - **Review**: approve drafts or send them back with a reason
-- **Inbox**: confirm, decline or complete viewings; answer and close questions
+- **Inbox**: accept or reject the offers and rental applications received; confirm, decline or complete viewings; answer and close questions
 
 **Database CRUD** on every main table:
 
@@ -76,7 +76,7 @@ The list of references is in `REFERENCES.md`.
 | favourites | Save | Activity | – | Remove |
 
 **Runs without errors**: every screen shows a message instead of crashing if something fails or a property was deleted.
-Checked with `npx expo lint`, `npx expo export` (Android and iOS), the 101 automatic checks of `npm test`, and a click-through
+Checked with `npx expo lint`, `npx expo export` (Android and iOS), the 105 automatic checks of `npm test`, and a click-through
 of all three accounts.
 
 ## Week 4 checklist
@@ -94,7 +94,7 @@ of all three accounts.
 
 - **Properties** tab: every property in the app, any status, filtered by "Managed by me" / "No agent" / status, with search
 - Take on a property with no agent ("Manage this property"), or hand it back ("Stop managing", not while under offer)
-- Edit and change the status of every property they manage; review their offers; **Inbox** for viewings and questions
+- Edit and change the status of every property they manage; review their offers; **Inbox** for offers, viewings and questions
 
 **Database updates working**: every action writes to `cityestate.db` and stays after the app is closed.
 Profile → **Reset demo data** puts the database back to the demo data (useful before a demo).
@@ -134,7 +134,7 @@ src/
   screens/             one file per screen
   services/            Auth, Property, Stats, ListingLifecycle, Offer, Enquiry, Agent, Viewing (all SQL lives here)
   theme.js             black / white colours, spacing, font sizes, price formatting
-tests/                 npm test: 101 checks against a real SQLite database
+tests/                 npm test: 105 checks against a real SQLite database
 ```
 
 ## Database rules (enforced by SQLite itself)

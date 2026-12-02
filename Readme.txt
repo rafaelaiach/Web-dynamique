@@ -80,7 +80,7 @@ into src/assets/photos/ so they also work offline.
                              Inbox, Agent dashboard, Agent properties, Review, Profile)
   src/components/            our own components (no UI kit, no template)
   src/assets/photos.js       demo photo sets
-  tests/                     101 automatic checks on a real SQLite engine:  npm test
+  tests/                     105 automatic checks on a real SQLite engine:  npm test
   scripts/                   export-sql.mjs (database.sql), download-photos.mjs
 Every file starts with a comment saying what it does.
 REFERENCES.md lists the documentation, services, libraries and tools used.
@@ -95,7 +95,7 @@ Buyer:  browse with filters (price range, location, property type, sale/rent), s
 Seller: create / edit / publish / unpublish / delete listings (photo from the phone);
         "Waiting for you"; accept or reject offers and applications (accepting one rejects
         the others and sets Under offer); mark Sold / Rented; "Deal fell through";
-        Inbox for viewings and questions.
+        Inbox for offers and applications received, viewings and questions.
 Agent:  dashboard with a to-do list and the three statistics of the brief (active listings
         per user, average price, offers per property); all properties with filters; take on
         or hand back a property; approve drafts or send them back with a reason; change

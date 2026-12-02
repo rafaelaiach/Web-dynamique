@@ -364,4 +364,19 @@ const picId = await Prop.createListing(me, { ...form, photo: PIC });
 assert.equal((await Prop.getPropertyById(picId)).image, PIC);
 assert.deepEqual(Photos.propertyPhotos(PIC), [{ uri: PIC, credit: null }]); assert.equal(Photos.propertyPhotos('house1').length, 3); ok('Listing photo from the phone saved in the database');
 await assert.rejects(Prop.setListingPhoto(me, picId, 'x'.repeat(3_000_001)), /too large/); ok('Oversized photo refused');
+
+// ---------------- Inbox: offers and applications received ----------------
+await resetDemoData();
+const rob = await Auth.login('beurlet', 'password123');
+const lena2 = await Auth.login('moore', 'password123');
+const jaya = await Auth.login('patel', 'password123');
+const robIn = await Offer.getOffersForStaff(rob);
+assert.deepEqual(robIn.map((o) => o.title).sort(), ['Elm Road', 'Jackson Avenue']);
+assert.ok(robIn.every((o) => o.kind === 'offer' && o.status === 'pending' && o.buyer_name === 'Amira Aiach')); ok("Seller's inbox lists the offers received on own properties");
+const lenaIn = await Offer.getOffersForStaff(lena2);
+assert.equal(lenaIn[0].kind, 'application'); assert.equal(lenaIn[0].title, 'Riverside Flat'); assert.equal(lenaIn[0].status, 'pending');
+assert.ok(lenaIn.some((o) => o.title === 'Oak Lane Studio' && o.status === 'accepted')); ok('Inbox: rental applications too, pending first');
+const jayaIn = await Offer.getOffersForStaff(jaya);
+assert.ok(jayaIn.some((o) => o.title === 'Riverside Flat') && !jayaIn.some((o) => o.title === 'Oak Lane Studio')); ok("Agent's inbox: only managed properties");
+assert.equal((await Offer.getOffersForStaff(await Auth.login('aiach', 'password123'))).length, 0); ok('Buyer receives no offers');
 console.log(`\nAll ${n} checks passed.`);
